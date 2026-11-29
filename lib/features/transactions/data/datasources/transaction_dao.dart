@@ -64,6 +64,31 @@ class TransactionDao {
 
   Future<TransactionModel> getById(int id) => _byId(id);
 
+  Future<List<double>> frequentAmounts({
+    required String type,
+    required String since,
+    int limit = 4,
+  }) async {
+    final t = _db.transactions;
+    final uses = t.id.count();
+    final lastId = t.id.max();
+    final query = _db.selectOnly(t)
+      ..addColumns([t.amount, uses, lastId])
+      ..where(
+        t.transactionType.equals(type) &
+            t.linkedTransactionId.isNull() &
+            t.transactionDate.isBiggerOrEqualValue(since),
+      )
+      ..groupBy([t.amount])
+      ..orderBy([
+        OrderingTerm.desc(uses),
+        OrderingTerm.desc(lastId),
+      ])
+      ..limit(limit);
+    final rows = await query.get();
+    return [for (final row in rows) row.read(t.amount)!];
+  }
+
   Future<TransactionModel> create(TransactionModel m) async {
     final now = DateTime.now().toIso8601String();
     final id = await _db.into(_db.transactions).insert(

@@ -13,6 +13,12 @@ class TransactionRepository {
 
   Future<TransactionModel> getById(int id) => _dao.getById(id);
 
+  Future<List<double>> frequentAmounts({
+    required String type,
+    required String since,
+  }) =>
+      _dao.frequentAmounts(type: type, since: since);
+
   Future<TransactionModel> create(TransactionModel transaction) =>
       _dao.create(transaction);
 

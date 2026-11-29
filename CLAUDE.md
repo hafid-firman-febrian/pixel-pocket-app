@@ -92,11 +92,13 @@ lib/
 │   │   ├── app_spacing.dart
 │   │   └── app_text_style.dart
 │   ├── utils/
+│   │   ├── amount_editing_controller.dart ← nilai nominal bertanda untuk PixelAmountField
 │   │   ├── currency_formatter.dart
-│   │   └── thousands_input_formatter.dart
+│   │   └── thousands_input_formatter.dart ← format ribuan, jaga kursor, batas 12 digit
 │   └── widgets/                    ← komponen pixel dipakai lintas-feature
 │       ├── pixel_card.dart
 │       ├── pixel_button.dart
+│       ├── pixel_amount_field.dart ← satu-satunya field input nominal (Rp, 000, toggle tanda)
 │       └── …                       ← chip, bottom nav, bottom sheet, color picker, confirm dialog, error view
 ├── features/
 │   ├── accounts/       ← rekening: saldo, transfer, adjust balance

@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pixel_pocket/core/error/failure.dart';
 import 'package:pixel_pocket/core/theme/app_spacing.dart';
-import 'package:pixel_pocket/core/theme/app_text_style.dart';
-import 'package:pixel_pocket/core/utils/currency_formatter.dart';
-import 'package:pixel_pocket/core/utils/thousands_input_formatter.dart';
+import 'package:pixel_pocket/core/utils/amount_editing_controller.dart';
+import 'package:pixel_pocket/core/widgets/pixel_amount_field.dart';
 import 'package:pixel_pocket/core/widgets/pixel_bottom_sheet.dart';
 import 'package:pixel_pocket/core/widgets/pixel_button.dart';
 import 'package:pixel_pocket/core/widgets/pixel_color_picker.dart';
@@ -37,7 +36,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
 
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  late final TextEditingController _openingController;
+  late final AmountEditingController _openingController;
 
   late String _color;
   late bool _colorPicked;
@@ -50,9 +49,8 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     _nameController.text = existing?.name ?? '';
     _color = existing?.color ?? pixelColorPalette.first;
     _colorPicked = existing != null;
-    final opening = existing?.openingBalance ?? 0;
-    _openingController = TextEditingController(
-      text: opening > 0 ? CurrencyFormatter.input(opening) : '0',
+    _openingController = AmountEditingController(
+      amount: existing?.openingBalance ?? 0,
     );
   }
 
@@ -74,7 +72,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final controller = ref.read(accountControllerProvider);
     final name = _nameController.text.trim();
-    final opening = CurrencyFormatter.parse(_openingController.text);
+    final opening = _openingController.amount;
     try {
       final existing = widget.existing;
       if (existing != null) {
@@ -123,15 +121,9 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
               ),
               const SizedBox(height: AppSpacing.section),
               const PixelFieldLabel('OPENING BALANCE'),
-              TextFormField(
+              PixelAmountField(
                 controller: _openingController,
-                keyboardType: TextInputType.number,
-                inputFormatters: const [ThousandsInputFormatter()],
-                style: AppTextStyles.numericMd,
-                decoration: const InputDecoration(
-                  prefixText: 'Rp ',
-                  isDense: true,
-                ),
+                allowNegative: true,
               ),
               const SizedBox(height: AppSpacing.section),
               const PixelFieldLabel('COLOR'),

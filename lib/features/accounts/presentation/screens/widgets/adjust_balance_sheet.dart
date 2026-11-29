@@ -4,8 +4,9 @@ import 'package:pixel_pocket/core/error/failure.dart';
 import 'package:pixel_pocket/core/theme/app_color.dart';
 import 'package:pixel_pocket/core/theme/app_spacing.dart';
 import 'package:pixel_pocket/core/theme/app_text_style.dart';
+import 'package:pixel_pocket/core/utils/amount_editing_controller.dart';
 import 'package:pixel_pocket/core/utils/currency_formatter.dart';
-import 'package:pixel_pocket/core/utils/thousands_input_formatter.dart';
+import 'package:pixel_pocket/core/widgets/pixel_amount_field.dart';
 import 'package:pixel_pocket/core/widgets/pixel_bottom_sheet.dart';
 import 'package:pixel_pocket/core/widgets/pixel_button.dart';
 import 'package:pixel_pocket/core/widgets/pixel_field_label.dart';
@@ -33,16 +34,13 @@ class AdjustBalanceSheet extends ConsumerStatefulWidget {
 }
 
 class _AdjustBalanceSheetState extends ConsumerState<AdjustBalanceSheet> {
-  late final TextEditingController _controller;
+  late final AmountEditingController _controller;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    final current = widget.balance.balance;
-    _controller = TextEditingController(
-      text: current > 0 ? CurrencyFormatter.input(current) : '0',
-    );
+    _controller = AmountEditingController(amount: widget.balance.balance);
   }
 
   @override
@@ -62,7 +60,7 @@ class _AdjustBalanceSheetState extends ConsumerState<AdjustBalanceSheet> {
     try {
       final created = await ref.read(accountControllerProvider).adjustBalance(
             accountId: widget.balance.account.id,
-            actualBalance: CurrencyFormatter.parse(_controller.text),
+            actualBalance: _controller.amount,
           );
       if (!mounted) return;
       Navigator.of(context).pop(created);
@@ -91,22 +89,12 @@ class _AdjustBalanceSheetState extends ConsumerState<AdjustBalanceSheet> {
             ),
             const SizedBox(height: AppSpacing.section),
             const PixelFieldLabel('ACTUAL BALANCE'),
-            TextField(
-              controller: _controller,
-              keyboardType: TextInputType.number,
-              inputFormatters: const [ThousandsInputFormatter()],
-              style: AppTextStyles.numericMd,
-              decoration: const InputDecoration(
-                prefixText: 'Rp ',
-                isDense: true,
-              ),
-            ),
+            PixelAmountField(controller: _controller, allowNegative: true),
             const SizedBox(height: AppSpacing.s12),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _controller,
-              builder: (context, value, _) {
-                final diff =
-                    CurrencyFormatter.parse(value.text) - widget.balance.balance;
+            ListenableBuilder(
+              listenable: _controller,
+              builder: (context, _) {
+                final diff = _controller.amount - widget.balance.balance;
                 return Text(
                   diff == 0
                       ? 'No change'
