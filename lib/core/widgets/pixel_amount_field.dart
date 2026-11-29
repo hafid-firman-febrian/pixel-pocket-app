@@ -12,14 +12,12 @@ class PixelAmountField extends StatelessWidget {
     super.key,
     required this.controller,
     this.allowNegative = false,
-    this.autofocus = false,
     this.showClear = false,
     this.validator,
   });
 
   final AmountEditingController controller;
   final bool allowNegative;
-  final bool autofocus;
   final bool showClear;
   final FormFieldValidator<String>? validator;
 
@@ -30,7 +28,6 @@ class PixelAmountField extends StatelessWidget {
       builder: (context, _) {
         final field = TextFormField(
           controller: controller,
-          autofocus: autofocus,
           keyboardType: TextInputType.number,
           inputFormatters: [
             ThousandsInputFormatter(maxDigits: controller.maxDigits),

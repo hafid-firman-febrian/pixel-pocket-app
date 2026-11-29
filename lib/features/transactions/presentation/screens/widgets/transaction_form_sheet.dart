@@ -292,7 +292,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                     child: PixelAmountField(
                       controller: _amountController,
                       showClear: true,
-                      autofocus: !widget.isEditing,
                       validator: (_) => _amountController.amount <= 0
                           ? 'Enter a valid amount'
                           : null,
