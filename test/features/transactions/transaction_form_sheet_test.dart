@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pixel_pocket/core/widgets/pixel_button.dart';
 import 'package:pixel_pocket/core/widgets/pixel_select_chip.dart';
 import 'package:pixel_pocket/features/accounts/domain/models/account_model.dart';
 import 'package:pixel_pocket/features/accounts/presentation/states/account_state.dart';
@@ -10,6 +11,7 @@ import 'package:pixel_pocket/features/transactions/domain/models/transaction_mod
 import 'package:pixel_pocket/features/transactions/presentation/controllers/transaction_controller.dart';
 import 'package:pixel_pocket/features/transactions/presentation/screens/widgets/transaction_form_sheet.dart';
 import 'package:pixel_pocket/features/transactions/presentation/states/transaction_state.dart';
+import 'package:pixelarticons/pixel.dart';
 
 class _IdleTransactionsController extends TransactionsController {
   @override
@@ -25,6 +27,7 @@ Widget _host(
   List<AccountModel> accounts = const [],
   int? lastUsed,
   int? lastTransferFrom,
+  Map<String, List<double>> suggestions = const {},
 }) =>
     ProviderScope(
       overrides: [
@@ -35,6 +38,9 @@ Widget _host(
         ),
         transactionsControllerProvider
             .overrideWith(_IdleTransactionsController.new),
+        frequentAmountsProvider.overrideWith(
+          (ref, type) async => suggestions[type] ?? const <double>[],
+        ),
         rangeFilterProvider.overrideWith(
           (ref) => RangeFilter(unit: RangeUnit.month, anchor: DateTime(2025, 3, 1)),
         ),
@@ -48,6 +54,16 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Finder _chip(String label) => find.widgetWithText(PixelSelectChip, label);
+
+int _smallButtons(WidgetTester tester) => tester
+    .widgetList<PixelButton>(find.byType(PixelButton))
+    .where((b) => b.size == PixelButtonSize.sm)
+    .length;
+
+String? _amountText(WidgetTester tester) => tester
+    .widget<TextFormField>(find.byType(TextFormField).first)
+    .controller
+    ?.text;
 
 bool _selected(WidgetTester tester, String label) =>
     tester.widget<PixelSelectChip>(_chip(label)).selected;
@@ -180,6 +196,31 @@ void main() {
     expect(_chip('GoPay'), findsNWidgets(2));
   });
 
+  testWidgets('a + chip adds to the amount', (tester) async {
+    await tester.pumpWidget(_host(const TransactionFormSheet()));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextFormField).first, '10000');
+    await tester.ensureVisible(find.text('+5K'));
+    await tester.tap(find.text('+5K'));
+    await tester.pump();
+    expect(find.text('15.000'), findsOneWidget);
+  });
+
+  testWidgets('the stepper never takes the amount below zero',
+      (tester) async {
+    await tester.pumpWidget(_host(const TransactionFormSheet()));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextFormField).first, '500');
+    await tester.tap(find.byIcon(Pixel.minus));
+    await tester.pump();
+    expect(
+      tester.widget<TextFormField>(find.byType(TextFormField).first)
+          .controller
+          ?.text,
+      '0',
+    );
+  });
+
   testWidgets('editing a transfer shows only TRANSFER and its fee',
       (tester) async {
     await tester.pumpWidget(
@@ -202,5 +243,55 @@ void main() {
     expect(find.text('TRANSFER'), findsOneWidget);
     expect(find.text('EXPENSE'), findsNothing);
     expect(find.text('2.500'), findsOneWidget);
+  });
+
+  group('amount suggestions', () {
+    const history = {
+      'expense': [25000.0, 15000.0, 12000.0],
+      'income': [8000000.0],
+    };
+
+    testWidgets('show the most used amounts for the type in order',
+        (tester) async {
+      await tester.pumpWidget(
+        _host(const TransactionFormSheet(), suggestions: history),
+      );
+      await _settle(tester);
+      final xs = ['25.000', '15.000', '12.000']
+          .map((t) => tester.getTopLeft(find.text(t)).dx)
+          .toList();
+      expect(xs[0] < xs[1] && xs[1] < xs[2], isTrue);
+      expect(find.text('+5K'), findsOneWidget);
+    });
+
+    testWidgets('a suggestion replaces the amount', (tester) async {
+      await tester.pumpWidget(
+        _host(const TransactionFormSheet(), suggestions: history),
+      );
+      await _settle(tester);
+      await tester.enterText(find.byType(TextFormField).first, '10000');
+      await tester.ensureVisible(find.text('25.000'));
+      await tester.tap(find.text('25.000'));
+      await tester.pump();
+      expect(_amountText(tester), '25.000');
+    });
+
+    testWidgets('follow the selected transaction type', (tester) async {
+      await tester.pumpWidget(
+        _host(const TransactionFormSheet(), suggestions: history),
+      );
+      await _settle(tester);
+      await tester.tap(find.text('INCOME'));
+      await _settle(tester);
+      expect(find.text('8.000.000'), findsOneWidget);
+      expect(find.text('25.000'), findsNothing);
+    });
+
+    testWidgets('are hidden without history', (tester) async {
+      await tester.pumpWidget(_host(const TransactionFormSheet()));
+      await _settle(tester);
+      expect(_smallButtons(tester), 4);
+      expect(find.text('+5K'), findsOneWidget);
+    });
   });
 }

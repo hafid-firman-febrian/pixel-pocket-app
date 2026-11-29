@@ -223,4 +223,56 @@ void main() {
       expect(loaded.feeAmount, 2500);
     });
   });
+  group('frequentAmounts', () {
+    Future<void> times(int n, double amount, {String date = '2026-07-01', String type = 'expense'}) async {
+      for (var i = 0; i < n; i++) {
+        await dao.create(tx(amount: amount, date: date, type: type, categoryId: type == 'expense' ? 1 : null));
+      }
+    }
+
+    test('orders by how often an amount was used', () async {
+      await times(1, 12000);
+      await times(5, 25000);
+      await times(3, 15000);
+      expect(await dao.frequentAmounts(type: 'expense', since: '2026-04-01'), [25000, 15000, 12000]);
+    });
+
+    test('a tie goes to the most recently entered amount', () async {
+      await times(2, 10000);
+      await times(2, 20000);
+      expect(await dao.frequentAmounts(type: 'expense', since: '2026-04-01'), [20000, 10000]);
+    });
+
+    test('returns at most the limit', () async {
+      for (final a in [1000.0, 2000.0, 3000.0, 4000.0, 5000.0]) {
+        await times(1, a);
+      }
+      expect(await dao.frequentAmounts(type: 'expense', since: '2026-04-01'), hasLength(4));
+    });
+
+    test('only counts the requested type', () async {
+      await times(3, 50000, type: 'income');
+      await times(1, 7000);
+      expect(await dao.frequentAmounts(type: 'income', since: '2026-04-01'), [50000]);
+      expect(await dao.frequentAmounts(type: 'expense', since: '2026-04-01'), [7000]);
+    });
+
+    test('ignores admin fee rows', () async {
+      await dao.createTransfer(
+        const TransactionModel(
+          id: 0, transactionDate: '2026-07-01', transactionType: 'transfer',
+          amount: 100000, accountId: 1, toAccountId: 2,
+        ),
+        fee: 6500,
+      );
+      expect(await dao.frequentAmounts(type: 'expense', since: '2026-04-01'), isEmpty);
+      expect(await dao.frequentAmounts(type: 'transfer', since: '2026-04-01'), [100000]);
+    });
+
+    test('ignores transactions before since', () async {
+      await times(3, 9000, date: '2026-03-31');
+      await times(1, 4000, date: '2026-04-01');
+      expect(await dao.frequentAmounts(type: 'expense', since: '2026-04-01'), [4000]);
+    });
+  });
 }

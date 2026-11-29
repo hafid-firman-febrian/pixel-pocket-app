@@ -90,4 +90,21 @@ void main() {
     );
     expect(created.accountName, 'Dana');
   });
+  group('frequentAmounts', () {
+    Future<void> expense(String date, double amount) => service.create(
+          transactionDate: date,
+          transactionType: 'expense',
+          amount: amount,
+        );
+
+    test('only looks back 90 days from today', () async {
+      await expense('2026-08-17', 30000);
+      await expense('2026-08-18', 20000);
+      await expense('2026-11-16', 10000);
+      expect(
+        await service.frequentAmounts('expense', today: DateTime(2026, 11, 16)),
+        [10000, 20000],
+      );
+    });
+  });
 }
