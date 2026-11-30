@@ -45,7 +45,11 @@ class CategoryDao {
   }
 
   Future<void> delete(int id) async {
-    await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
+    await _db.transaction(() async {
+      await (_db.delete(_db.budgets)..where((b) => b.categoryId.equals(id)))
+          .go();
+      await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
+    });
   }
 
   CategoryModel _toModel(Category row) =>

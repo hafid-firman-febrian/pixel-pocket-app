@@ -11,14 +11,16 @@ import 'tables.dart';
 
 part 'app_database.g.dart';
 
-@DriftDatabase(tables: [Categories, SalaryPeriods, Transactions, Accounts])
+@DriftDatabase(
+  tables: [Categories, SalaryPeriods, Transactions, Accounts, Budgets],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -37,6 +39,12 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from == 2) {
             await m.addColumn(accounts, accounts.sortOrder);
+          }
+          if (from < 4) {
+            await m.createTable(budgets);
+          }
+          if (from == 4) {
+            await m.addColumn(budgets, budgets.pace);
           }
         },
       );
@@ -87,8 +95,10 @@ class AppDatabase extends _$AppDatabase {
     required List<SalaryPeriodsCompanion> salaryPeriods,
     required List<TransactionsCompanion> transactions,
     List<AccountsCompanion> accounts = const [],
+    List<BudgetsCompanion> budgets = const [],
   }) async {
     await transaction(() async {
+      await delete(this.budgets).go();
       await delete(this.transactions).go();
       await delete(this.accounts).go();
       await delete(this.salaryPeriods).go();
@@ -114,12 +124,18 @@ class AppDatabase extends _$AppDatabase {
           transactions,
           mode: InsertMode.insertOrReplace,
         );
+        b.insertAll(
+          this.budgets,
+          budgets,
+          mode: InsertMode.insertOrReplace,
+        );
       });
     });
   }
 
   Future<void> wipeAllData() async {
     await transaction(() async {
+      await delete(budgets).go();
       await delete(transactions).go();
       await delete(accounts).go();
       await delete(salaryPeriods).go();

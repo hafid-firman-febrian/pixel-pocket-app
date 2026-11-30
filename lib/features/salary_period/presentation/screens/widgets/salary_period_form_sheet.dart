@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pixel_pocket/core/error/failure.dart';
 import 'package:pixel_pocket/core/theme/app_spacing.dart';
+import 'package:pixel_pocket/core/utils/amount_editing_controller.dart';
+import 'package:pixel_pocket/core/widgets/pixel_amount_field.dart';
 import 'package:pixel_pocket/core/widgets/pixel_bottom_sheet.dart';
 import 'package:pixel_pocket/core/widgets/pixel_button.dart';
 import 'package:pixel_pocket/core/widgets/pixel_field_label.dart';
@@ -38,7 +39,7 @@ class _SalaryPeriodFormSheetState extends ConsumerState<SalaryPeriodFormSheet> {
   final _dateFormat = DateFormat('yyyy-MM-dd');
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _amountController = TextEditingController();
+  late final AmountEditingController _amountController;
 
   late DateTime _start;
   late DateTime _end;
@@ -52,9 +53,7 @@ class _SalaryPeriodFormSheetState extends ConsumerState<SalaryPeriodFormSheet> {
     _start = existing != null ? DateTime.parse(existing.startDate) : today;
     _end = existing != null ? DateTime.parse(existing.endDate) : today;
     _nameController.text = existing?.name ?? '';
-    if (existing?.salaryAmount != null) {
-      _amountController.text = existing!.salaryAmount!.toStringAsFixed(0);
-    }
+    _amountController = AmountEditingController(amount: existing?.salaryAmount);
   }
 
   @override
@@ -98,11 +97,10 @@ class _SalaryPeriodFormSheetState extends ConsumerState<SalaryPeriodFormSheet> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final controller = ref.read(salaryPeriodControllerProvider);
-    final amountText = _amountController.text.trim();
     final name = _nameController.text.trim();
     final startDate = _dateFormat.format(_start);
     final endDate = _dateFormat.format(_end);
-    final salaryAmount = amountText.isEmpty ? null : double.parse(amountText);
+    final salaryAmount = _amountController.amountOrNull;
     try {
       final existing = widget.existing;
       if (existing != null) {
@@ -167,12 +165,7 @@ class _SalaryPeriodFormSheetState extends ConsumerState<SalaryPeriodFormSheet> {
               const SizedBox(height: AppSpacing.section),
 
               const PixelFieldLabel('SALARY AMOUNT (OPTIONAL)'),
-              TextFormField(
-                controller: _amountController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(prefixText: 'Rp '),
-              ),
+              PixelAmountField(controller: _amountController),
               const SizedBox(height: AppSpacing.s24),
 
               PixelButton(

@@ -36,6 +36,75 @@ const _v2Schema = [
       'CHECK ("is_archived" IN (0, 1)), PRIMARY KEY ("id"))',
 ];
 
+const _v4BudgetsTable =
+    'CREATE TABLE "budgets" ("id" INTEGER NOT NULL, '
+    '"period_id" INTEGER NOT NULL, "category_id" INTEGER NOT NULL, '
+    '"amount" REAL NOT NULL, PRIMARY KEY ("id"), '
+    'UNIQUE ("period_id", "category_id"))';
+
+AppDatabase _openV4() {
+  return AppDatabase.forTesting(
+    NativeDatabase.memory(
+      setup: (raw) {
+        for (final sql in _v2Schema) {
+          raw.execute(sql);
+        }
+        raw.execute(
+          'ALTER TABLE "accounts" '
+          'ADD COLUMN "sort_order" INTEGER NOT NULL DEFAULT 0',
+        );
+        raw.execute(_v4BudgetsTable);
+        raw.execute(
+          "INSERT INTO salary_periods "
+          "(id, name, start_date, end_date, salary_amount) "
+          "VALUES (4, 'Nov', '2026-11-25', '2026-12-24', 6000000)",
+        );
+        raw.execute(
+          "INSERT INTO budgets (id, period_id, category_id, amount) "
+          "VALUES (1, 4, 9, 900000), (2, 4, 3, 300000)",
+        );
+        raw.execute('PRAGMA user_version = 4');
+      },
+    ),
+  );
+}
+
+AppDatabase _openV3() {
+  return AppDatabase.forTesting(
+    NativeDatabase.memory(
+      setup: (raw) {
+        for (final sql in _v2Schema) {
+          raw.execute(sql);
+        }
+        raw.execute(
+          'ALTER TABLE "accounts" '
+          'ADD COLUMN "sort_order" INTEGER NOT NULL DEFAULT 0',
+        );
+        raw.execute(
+          "INSERT INTO categories (id, name, color, type) "
+          "VALUES (1, 'Food', '#111111', 'expense')",
+        );
+        raw.execute(
+          "INSERT INTO salary_periods "
+          "(id, name, start_date, end_date, salary_amount) "
+          "VALUES (4, 'Nov', '2026-11-25', '2026-12-24', 6000000)",
+        );
+        raw.execute(
+          "INSERT INTO accounts "
+          "(id, name, color, opening_balance, is_archived, sort_order) "
+          "VALUES (1, 'BCA', '#386694', 100000, 0, 3)",
+        );
+        raw.execute(
+          "INSERT INTO transactions (id, transaction_date, transaction_type, "
+          "amount, category_id, account_id) "
+          "VALUES (7, '2026-11-26', 'expense', 30000, 1, 1)",
+        );
+        raw.execute('PRAGMA user_version = 3');
+      },
+    ),
+  );
+}
+
 AppDatabase _openV2() {
   return AppDatabase.forTesting(
     NativeDatabase.memory(
@@ -159,5 +228,64 @@ void main() {
           ..where((c) => c.name.equals(adminFeeCategoryName)))
         .get();
     expect(fees.length, 1);
+  });
+
+  test('upgrading from v3 adds an empty budgets table and keeps every row',
+      () async {
+    final db = _openV3();
+    addTearDown(db.close);
+
+    expect(await db.select(db.budgets).get(), isEmpty);
+    expect((await db.select(db.categories).getSingle()).name, 'Food');
+    expect((await db.select(db.salaryPeriods).getSingle()).salaryAmount,
+        6000000);
+    expect((await db.select(db.accounts).getSingle()).sortOrder, 3);
+    final tx = await db.select(db.transactions).getSingle();
+    expect(tx.id, 7);
+    expect(tx.amount, 30000);
+    expect(tx.accountId, 1);
+  });
+
+  test('budgets can be written after upgrading from v1 and v2', () async {
+    for (final db in [_openV1(withCategories: true), _openV2()]) {
+      addTearDown(db.close);
+      await db.into(db.budgets).insert(
+            BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 1000),
+          );
+      expect((await db.select(db.budgets).getSingle()).amount, 1000);
+    }
+  });
+
+  test('upgrading from v4 keeps the budgets and gives them no pace', () async {
+    final db = _openV4();
+    addTearDown(db.close);
+
+    final budgets = await (db.select(db.budgets)
+          ..orderBy([(b) => OrderingTerm.asc(b.id)]))
+        .get();
+    expect(budgets.map((b) => (b.periodId, b.categoryId, b.amount)),
+        [(4, 9, 900000.0), (4, 3, 300000.0)]);
+    expect(budgets.map((b) => b.pace), ['none', 'none']);
+    expect((await db.select(db.salaryPeriods).getSingle()).salaryAmount,
+        6000000);
+  });
+
+  test('every older version ends up with a pace column on budgets', () async {
+    final databases = [
+      _openV1(withCategories: true),
+      _openV2(),
+      _openV3(),
+      _openV4(),
+    ];
+    for (final db in databases) {
+      addTearDown(db.close);
+      await db.into(db.budgets).insert(
+            BudgetsCompanion.insert(periodId: 8, categoryId: 1, amount: 1000),
+          );
+      final row = await (db.select(db.budgets)
+            ..where((b) => b.periodId.equals(8)))
+          .getSingle();
+      expect(row.pace, 'none');
+    }
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:pixel_pocket/core/error/failure.dart';
 import 'package:pixel_pocket/features/transactions/data/repositories/transaction_repository.dart';
 import 'package:pixel_pocket/features/transactions/domain/models/transaction_filter.dart';
@@ -13,6 +14,15 @@ class TransactionService {
       _repo.getAll(filter);
 
   Future<TransactionModel> getById(int id) => _repo.getById(id);
+
+  Future<List<double>> frequentAmounts(String type, {DateTime? today}) {
+    final now = today ?? DateTime.now();
+    final since = DateTime(now.year, now.month, now.day - 90);
+    return _repo.frequentAmounts(
+      type: type,
+      since: DateFormat('yyyy-MM-dd').format(since),
+    );
+  }
 
   Future<TransactionModel> create({
     required String transactionDate,
