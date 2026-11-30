@@ -3,6 +3,7 @@ import 'package:pixel_pocket/features/accounts/presentation/states/account_state
 import 'package:pixel_pocket/features/backup/application/auto_backup_coordinator.dart';
 import 'package:pixel_pocket/features/backup/application/services/backup_service.dart';
 import 'package:pixel_pocket/features/backup/presentation/states/backup_state.dart';
+import 'package:pixel_pocket/features/budgets/presentation/states/budget_state.dart';
 import 'package:pixel_pocket/features/categories/presentation/states/category_state.dart';
 import 'package:pixel_pocket/features/dashboard/presentation/states/dashboard_state.dart';
 import 'package:pixel_pocket/features/salary_period/presentation/states/salary_period_state.dart';
@@ -52,6 +53,7 @@ class BackupController extends AutoDisposeAsyncNotifier<void> {
     ref.invalidate(accountBalancesProvider);
     ref.invalidate(lastUsedAccountIdProvider);
     ref.read(transactionsRevisionProvider.notifier).state++;
+    ref.read(budgetsRevisionProvider.notifier).state++;
   }
 }
 

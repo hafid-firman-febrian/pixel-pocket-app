@@ -99,4 +99,44 @@ void main() {
     expect(tx.accountId, 4);
     expect(tx.toAccountId, 5);
   });
+
+  test('replaceAll also wipes and rewrites budgets', () async {
+    await db.into(db.budgets).insert(
+          BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 100),
+        );
+
+    await db.replaceAll(
+      categories: const [],
+      salaryPeriods: const [],
+      transactions: const [],
+      budgets: [
+        BudgetsCompanion.insert(
+          id: const Value(5),
+          periodId: 3,
+          categoryId: 7,
+          amount: 900000,
+        ),
+      ],
+    );
+
+    final budget = await db.select(db.budgets).getSingle();
+    expect(budget.id, 5);
+    expect(budget.periodId, 3);
+    expect(budget.categoryId, 7);
+    expect(budget.amount, 900000);
+  });
+
+  test('replaceAll without budgets leaves none behind', () async {
+    await db.into(db.budgets).insert(
+          BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 100),
+        );
+
+    await db.replaceAll(
+      categories: const [],
+      salaryPeriods: const [],
+      transactions: const [],
+    );
+
+    expect(await db.select(db.budgets).get(), isEmpty);
+  });
 }

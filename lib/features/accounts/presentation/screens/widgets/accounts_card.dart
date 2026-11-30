@@ -10,14 +10,18 @@ import 'package:pixel_pocket/core/theme/app_text_style.dart';
 import 'package:pixel_pocket/core/widgets/pixel_button.dart';
 import 'package:pixel_pocket/core/widgets/pixel_card.dart';
 import 'package:pixel_pocket/core/widgets/pixel_error_view.dart';
+import 'package:pixel_pocket/core/widgets/pixel_expandable.dart';
 import 'package:pixel_pocket/features/accounts/presentation/screens/widgets/account_amount.dart';
 import 'package:pixel_pocket/features/accounts/presentation/screens/widgets/account_form_sheet.dart';
 import 'package:pixel_pocket/features/accounts/presentation/states/account_state.dart';
+import 'package:pixel_pocket/features/accounts/presentation/states/accounts_expanded_state.dart';
 import 'package:pixel_pocket/features/dashboard/presentation/states/dashboard_state.dart';
 import 'package:pixelarticons/pixel.dart';
 
 class AccountsCard extends ConsumerWidget {
-  const AccountsCard({super.key});
+  const AccountsCard({super.key, this.collapsible = false});
+
+  final bool collapsible;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,28 +50,123 @@ class AccountsCard extends ConsumerWidget {
       return _EmptyAccounts(onAdd: () => AccountFormSheet.show(context));
     }
     final total = active.fold<double>(0, (sum, b) => sum + b.balance);
+    final expanded = !collapsible || ref.watch(accountsExpandedProvider);
+
+    final rows = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (index, b) in active.indexed) ...[
+          if (index > 0) const Divider(height: 1, color: AppColors.border),
+          _AccountRow(
+            name: b.account.name,
+            color: AppColors.fromHex(b.account.color),
+            balance: b.balance,
+            hidden: hidden,
+            onTap: () =>
+                context.push(AppRoutes.accountDetailPath(b.account.id)),
+          ),
+        ],
+      ],
+    );
 
     return SizedBox(
       width: double.infinity,
       child: PixelCard(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: collapsible
+              ? [
+                  _SummaryRow(
+                    count: active.length,
+                    total: total,
+                    hidden: hidden,
+                    expanded: expanded,
+                    onTap: () =>
+                        ref.read(accountsExpandedProvider.notifier).toggle(),
+                  ),
+                  PixelExpandable(
+                    expanded: expanded,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Divider(height: 1, color: AppColors.border),
+                        rows,
+                      ],
+                    ),
+                  ),
+                ]
+              : [
+                  rows,
+                  const Divider(height: 1, color: AppColors.border),
+                  _AccountRow(
+                    name: 'Total',
+                    balance: total,
+                    hidden: hidden,
+                    bold: true,
+                  ),
+                ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.count,
+    required this.total,
+    required this.hidden,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final int count;
+  final double total;
+  final bool hidden;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16,
+          vertical: AppSpacing.s12,
+        ),
+        child: Row(
           children: [
-            for (final b in active) ...[
-              _AccountRow(
-                name: b.account.name,
-                color: AppColors.fromHex(b.account.color),
-                balance: b.balance,
-                hidden: hidden,
-                onTap: () =>
-                    context.push(AppRoutes.accountDetailPath(b.account.id)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ACCOUNTS · $count',
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyNormal,
+                  ),
+                  const SizedBox(height: AppSpacing.s2),
+                  Text(
+                    'current balance',
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.captionMd,
+                  ),
+                ],
               ),
-              const Divider(height: 1, color: AppColors.border),
-            ],
-            _AccountRow(
-              name: 'Total',
-              balance: total,
-              hidden: hidden,
-              bold: true,
+            ),
+            const SizedBox(width: AppSpacing.s8),
+            AccountAmount(value: total, hidden: hidden),
+            const SizedBox(width: AppSpacing.s4),
+            AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: PixelExpandable.duration,
+              curve: Curves.easeOut,
+              child: const Icon(
+                Pixel.chevrondown,
+                size: AppSizing.iconSm,
+                color: AppColors.textMuted,
+              ),
             ),
           ],
         ),

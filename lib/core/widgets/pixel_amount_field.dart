@@ -7,7 +7,7 @@ import 'package:pixel_pocket/core/utils/thousands_input_formatter.dart';
 import 'package:pixel_pocket/core/widgets/pixel_button.dart';
 import 'package:pixelarticons/pixel.dart';
 
-class PixelAmountField extends StatelessWidget {
+class PixelAmountField extends StatefulWidget {
   const PixelAmountField({
     super.key,
     required this.controller,
@@ -22,18 +22,34 @@ class PixelAmountField extends StatelessWidget {
   final FormFieldValidator<String>? validator;
 
   @override
+  State<PixelAmountField> createState() => _PixelAmountFieldState();
+}
+
+class _PixelAmountFieldState extends State<PixelAmountField> {
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, _focusNode]),
       builder: (context, _) {
+        final editing = _focusNode.hasFocus;
         final field = TextFormField(
           controller: controller,
+          focusNode: _focusNode,
           keyboardType: TextInputType.number,
           inputFormatters: [
             ThousandsInputFormatter(maxDigits: controller.maxDigits),
           ],
           style: AppTextStyles.numericMd,
-          validator: validator,
+          validator: widget.validator,
           decoration: InputDecoration(
             prefixText: controller.isNegative ? '-Rp ' : 'Rp ',
             isDense: true,
@@ -48,17 +64,18 @@ class PixelAmountField extends StatelessWidget {
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _SuffixTap(
-                  onTap: controller.appendThousand,
-                  child: Text(
-                    '000',
-                    style: AppTextStyles.overlineLg.copyWith(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w800,
+                if (editing)
+                  _SuffixTap(
+                    onTap: controller.appendThousand,
+                    child: Text(
+                      '000',
+                      style: AppTextStyles.overlineLg.copyWith(
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                ),
-                if (showClear && controller.amount != 0)
+                if (widget.showClear && controller.amount != 0)
                   _SuffixTap(
                     onTap: () => controller.amount = 0,
                     child: const Icon(
@@ -71,7 +88,7 @@ class PixelAmountField extends StatelessWidget {
             ),
           ),
         );
-        if (!allowNegative) return field;
+        if (!widget.allowNegative) return field;
         return Row(
           children: [
             PixelButton(

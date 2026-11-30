@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pixel_pocket/features/backup/application/auto_backup_coordinator.dart';
+import 'package:pixel_pocket/features/budgets/presentation/states/budget_state.dart';
 import 'package:pixel_pocket/features/categories/application/services/category_service.dart';
 import 'package:pixel_pocket/features/categories/presentation/states/category_state.dart';
 
@@ -41,6 +42,7 @@ class CategoryController {
   Future<void> delete(int id) async {
     await _ref.read(categoryServiceProvider).delete(id);
     _ref.invalidate(categoriesProvider);
+    _ref.read(budgetsRevisionProvider.notifier).state++;
     unawaited(_ref.read(autoBackupCoordinatorProvider).markDirty());
   }
 }

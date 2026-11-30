@@ -274,12 +274,12 @@ void main() {
       expect(sheets.written, contains('Transactions'));
     });
 
-    test('backup creates the Accounts tab before writing it', () async {
+    test('backup creates the newer tabs before writing them', () async {
       final sheets = _WritableSheets(_populatedTabs());
       await _repo(db, meta, sheets).backup();
 
-      expect(sheets.ensured, ['Accounts']);
-      expect(sheets.written, contains('Accounts'));
+      expect(sheets.ensured, ['Accounts', 'Budgets']);
+      expect(sheets.written, containsAll(['Accounts', 'Budgets']));
     });
 
     test('a successful restore clears the flag', () async {

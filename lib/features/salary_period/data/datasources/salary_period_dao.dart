@@ -55,7 +55,10 @@ class SalaryPeriodDao {
   }
 
   Future<void> delete(int id) async {
-    await (_db.delete(_db.salaryPeriods)..where((p) => p.id.equals(id))).go();
+    await _db.transaction(() async {
+      await (_db.delete(_db.budgets)..where((b) => b.periodId.equals(id))).go();
+      await (_db.delete(_db.salaryPeriods)..where((p) => p.id.equals(id))).go();
+    });
   }
 
   SalaryPeriodModel _toModel(SalaryPeriod row) => SalaryPeriodModel(

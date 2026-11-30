@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pixel_pocket/features/budgets/application/services/budget_service.dart';
 import 'package:pixel_pocket/features/salary_period/data/repositories/salary_period_repository.dart';
 import 'package:pixel_pocket/features/salary_period/domain/models/salary_period_model.dart';
 
 class SalaryPeriodService {
-  SalaryPeriodService(this._repo);
+  SalaryPeriodService(this._repo, this._budgets);
   final SalaryPeriodRepository _repo;
+  final BudgetService _budgets;
 
   Future<List<SalaryPeriodModel>> list() => _repo.getAll();
 
@@ -13,12 +15,16 @@ class SalaryPeriodService {
     required String startDate,
     required String endDate,
     double? salaryAmount,
-  }) => _repo.create(
-    name: name,
-    startDate: startDate,
-    endDate: endDate,
-    salaryAmount: salaryAmount,
-  );
+  }) async {
+    final period = await _repo.create(
+      name: name,
+      startDate: startDate,
+      endDate: endDate,
+      salaryAmount: salaryAmount,
+    );
+    await _budgets.copyFromPreviousPeriod(period.id);
+    return period;
+  }
 
   Future<SalaryPeriodModel> update({
     required int id,
@@ -38,5 +44,8 @@ class SalaryPeriodService {
 }
 
 final salaryPeriodServiceProvider = Provider<SalaryPeriodService>(
-  (ref) => SalaryPeriodService(ref.watch(salaryPeriodRepositoryProvider)),
+  (ref) => SalaryPeriodService(
+    ref.watch(salaryPeriodRepositoryProvider),
+    ref.watch(budgetServiceProvider),
+  ),
 );

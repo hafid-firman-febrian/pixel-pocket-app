@@ -26,8 +26,13 @@ void main() {
           ),
         );
 
+    await db.into(db.budgets).insert(
+          BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 900000),
+        );
+
     await db.wipeAllData();
 
+    expect(await db.select(db.budgets).get(), isEmpty);
     expect(await db.select(db.transactions).get(), isEmpty);
     expect(await db.select(db.salaryPeriods).get(), isEmpty);
     expect(await db.select(db.accounts).get(), isEmpty);

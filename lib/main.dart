@@ -8,6 +8,7 @@ import 'package:pixel_pocket/core/theme/app_color.dart';
 import 'package:pixel_pocket/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:pixel_pocket/features/auth/presentation/states/auth_state.dart';
 import 'package:pixel_pocket/features/backup/application/auto_backup_coordinator.dart';
+import 'package:pixel_pocket/features/dashboard/presentation/states/dashboard_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -59,6 +60,7 @@ class _PixelPocketAppState extends ConsumerState<PixelPocketApp>
       case AppLifecycleState.paused:
         unawaited(coordinator.flush());
       case AppLifecycleState.resumed:
+        ref.invalidate(todayProvider);
         unawaited(coordinator.onResume());
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:

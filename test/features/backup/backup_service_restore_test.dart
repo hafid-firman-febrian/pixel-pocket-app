@@ -85,6 +85,36 @@ class _AccountsSheets extends SheetsDataSource {
   }
 }
 
+class _RoundTripSheets extends SheetsDataSource {
+  _RoundTripSheets() : super(_unusedAuth());
+
+  final tabs = <String, List<List<Object?>>>{};
+  final ensured = <String>[];
+
+  @override
+  Future<List<String>> tabTitles(String spreadsheetId) async =>
+      tabs.keys.toList();
+
+  @override
+  Future<void> ensureTab(String spreadsheetId, String tab) async {
+    ensured.add(tab);
+    tabs.putIfAbsent(tab, () => []);
+  }
+
+  @override
+  Future<void> writeTab(
+    String spreadsheetId,
+    String tab,
+    List<List<Object?>> valuesWithHeader,
+  ) async {
+    tabs[tab] = valuesWithHeader;
+  }
+
+  @override
+  Future<List<List<Object?>>> readTab(String spreadsheetId, String tab) async =>
+      tabs[tab] ?? (throw StateError('missing tab $tab'));
+}
+
 void main() {
   late AppDatabase db;
   setUp(() {
@@ -148,5 +178,90 @@ void main() {
     final tx = await db.select(db.transactions).getSingle();
     expect(tx.accountId, 1);
     expect(tx.toAccountId, 2);
+  });
+
+  test('a backup carries budgets and restore brings them back', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final sheets = _RoundTripSheets();
+    BackupRepository repo(AppDatabase target) => BackupRepository(
+          auth: _unusedAuth(),
+          sheets: sheets,
+          db: target,
+          meta: BackupMetadataStore(prefs),
+        );
+    await db.into(db.categories).insert(CategoriesCompanion.insert(
+        id: const Value(7), name: 'Meal', type: 'expense'));
+    await db.into(db.salaryPeriods).insert(SalaryPeriodsCompanion.insert(
+        id: const Value(3),
+        name: 'Nov',
+        startDate: '2026-11-25',
+        endDate: '2026-12-24'));
+    await db.into(db.budgets).insert(BudgetsCompanion.insert(
+        periodId: 3,
+        categoryId: 7,
+        amount: 900000,
+        pace: const Value('daily')));
+
+    await repo(db).backup();
+
+    expect(sheets.ensured, contains('Budgets'));
+    expect(backupTabs, contains('Budgets'));
+    expect(
+      sheets.tabs['Metadata']!.any((r) => r[0] == 'budgets' && r[1] == '1'),
+      isTrue,
+    );
+
+    final other = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(other.close);
+    await repo(other).restore();
+
+    final budget = await other.select(other.budgets).getSingle();
+    expect(budget.periodId, 3);
+    expect(budget.categoryId, 7);
+    expect(budget.amount, 900000);
+    expect(budget.pace, 'daily');
+  });
+
+  test('restoring a backup without a Budgets tab leaves no budgets', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await db.into(db.budgets).insert(
+        BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 100));
+    final repo = BackupRepository(
+      auth: _unusedAuth(),
+      sheets: _FakeSheets(),
+      db: db,
+      meta: BackupMetadataStore(prefs),
+    );
+
+    await repo.restore();
+
+    expect(await db.select(db.budgets).get(), isEmpty);
+    expect((await db.select(db.transactions).getSingle()).id, 99);
+  });
+
+  test('a Budgets tab without pace data restores budgets with no pace',
+      () async {
+    final prefs = await SharedPreferences.getInstance();
+    final sheets = _RoundTripSheets()
+      ..tabs.addAll({
+        'Categories': [categoriesHeader, ['7', 'Meal', '', 'expense']],
+        'SalaryPeriods': [salaryPeriodsHeader],
+        'Transactions': [transactionsHeader],
+        'Budgets': [
+          ['id', 'period_id', 'category_id', 'amount'],
+          ['1', '3', '7', '900000'],
+        ],
+      });
+
+    await BackupRepository(
+      auth: _unusedAuth(),
+      sheets: sheets,
+      db: db,
+      meta: BackupMetadataStore(prefs),
+    ).restore();
+
+    final budget = await db.select(db.budgets).getSingle();
+    expect(budget.amount, 900000);
+    expect(budget.pace, 'none');
   });
 }

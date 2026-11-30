@@ -36,4 +36,25 @@ void main() {
     await dao.delete(p.id);
     expect(await dao.getAll(), isEmpty);
   });
+
+  test('delete also removes the budgets of that period only', () async {
+    final nov = await dao.create(
+      name: 'Nov', startDate: '2026-11-25', endDate: '2026-12-24',
+    );
+    final dec = await dao.create(
+      name: 'Dec', startDate: '2026-12-25', endDate: '2027-01-24',
+    );
+    for (final periodId in [nov.id, dec.id]) {
+      await db.into(db.budgets).insert(
+            BudgetsCompanion.insert(
+              periodId: periodId, categoryId: 1, amount: 900000,
+            ),
+          );
+    }
+
+    await dao.delete(nov.id);
+
+    final left = await db.select(db.budgets).get();
+    expect(left.map((b) => b.periodId), [dec.id]);
+  });
 }

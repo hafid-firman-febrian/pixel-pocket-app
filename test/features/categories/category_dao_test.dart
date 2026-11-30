@@ -35,4 +35,22 @@ void main() {
     await dao.delete(c.id);
     expect(await dao.getAll(), isEmpty);
   });
+
+  test('delete also removes the budgets of that category in every period',
+      () async {
+    final coffee = await dao.create(name: 'Coffee', color: '#111111', type: 'expense');
+    final meal = await dao.create(name: 'Meal', color: '#222222', type: 'expense');
+    for (final (periodId, categoryId) in [(1, coffee.id), (2, coffee.id), (1, meal.id)]) {
+      await db.into(db.budgets).insert(
+            BudgetsCompanion.insert(
+              periodId: periodId, categoryId: categoryId, amount: 300000,
+            ),
+          );
+    }
+
+    await dao.delete(coffee.id);
+
+    final left = await db.select(db.budgets).get();
+    expect(left.map((b) => (b.periodId, b.categoryId)), [(1, meal.id)]);
+  });
 }

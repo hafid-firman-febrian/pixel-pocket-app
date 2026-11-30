@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pixel_pocket/features/accounts/presentation/states/account_state.dart';
 import 'package:pixel_pocket/features/auth/application/services/pin_reset_service.dart';
 import 'package:pixel_pocket/features/auth/application/services/pin_service.dart';
+import 'package:pixel_pocket/features/budgets/presentation/states/budget_state.dart';
 import 'package:pixel_pocket/features/categories/presentation/states/category_state.dart';
 import 'package:pixel_pocket/features/dashboard/presentation/states/dashboard_state.dart';
 import 'package:pixel_pocket/features/salary_period/presentation/states/salary_period_state.dart';
@@ -66,5 +67,6 @@ class PinController extends Notifier<bool?> {
     ref.invalidate(accountBalancesProvider);
     ref.invalidate(lastUsedAccountIdProvider);
     ref.read(transactionsRevisionProvider.notifier).state++;
+    ref.read(budgetsRevisionProvider.notifier).state++;
   }
 }

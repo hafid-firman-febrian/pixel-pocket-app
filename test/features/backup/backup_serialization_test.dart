@@ -185,4 +185,37 @@ void main() {
     expect(s!.accounts, 3);
     expect(s.isEmpty, isFalse);
   });
+
+  test('a budget row round-trips', () async {
+    final id = await db.into(db.budgets).insert(
+        BudgetsCompanion.insert(
+            periodId: 3,
+            categoryId: 7,
+            amount: 900000,
+            pace: const Value('daily')));
+    final row = await (db.select(db.budgets)..where((b) => b.id.equals(id)))
+        .getSingle();
+
+    final cells = budgetToRow(row);
+    expect(budgetsHeader, ['id', 'period_id', 'category_id', 'amount', 'pace']);
+    expect(cells, ['$id', '3', '7', '900000.0', 'daily']);
+
+    final c = budgetFromRow(cells);
+    expect(c.id.value, id);
+    expect(c.periodId.value, 3);
+    expect(c.categoryId.value, 7);
+    expect(c.amount.value, 900000);
+    expect(c.pace.value, 'daily');
+  });
+
+  test('a budget row without a usable pace restores as none', () {
+    for (final cells in [
+      ['1', '3', '7', '900000'],
+      ['1', '3', '7', '900000', ''],
+      ['1', '3', '7', '900000', 'monthly'],
+    ]) {
+      final c = budgetFromRow(padRow(cells, budgetsHeader.length));
+      expect(c.pace.value, 'none', reason: '$cells');
+    }
+  });
 }

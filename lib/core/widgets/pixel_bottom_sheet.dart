@@ -8,11 +8,13 @@ import 'package:pixelarticons/pixel.dart';
 Future<T?> showPixelBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  bool enableDrag = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
+    enableDrag: enableDrag,
     backgroundColor: Colors.transparent,
     barrierColor: AppColors.background.withValues(alpha: 0.72),
     useSafeArea: true,

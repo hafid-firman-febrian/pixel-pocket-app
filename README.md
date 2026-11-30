@@ -37,7 +37,7 @@ Pixel Pocket records daily transactions across your bank accounts, e-wallets, an
 The four main tabs and the PIN lock, captured on an iPhone simulator with seeded demo data:
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" width="19%" alt="Dashboard — period filter, balance summary, current balance per account">
+  <img src="docs/screenshots/dashboard.png" width="19%" alt="Dashboard — period filter, daily allowance, accounts total, and budgets per category">
   <img src="docs/screenshots/transactions.png" width="19%" alt="Transactions — search, range filters, and a week of daily groups">
   <img src="docs/screenshots/chart.png" width="19%" alt="Chart — yearly income vs. expense time series">
   <img src="docs/screenshots/settings.png" width="19%" alt="Settings — salary periods and category management">

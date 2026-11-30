@@ -2,15 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pixel_pocket/core/widgets/pixel_bottom_sheet.dart';
 
-Widget _host() => MaterialApp(
+Widget _host({bool? enableDrag}) => MaterialApp(
   home: Scaffold(
     body: Builder(
       builder: (context) => TextButton(
-        onPressed: () => showPixelBottomSheet<void>(
-          context: context,
-          builder: (_) =>
-              const PixelBottomSheetFrame(title: 'SHEET', child: Text('body')),
-        ),
+        onPressed: () {
+          Widget sheet(BuildContext _) =>
+              const PixelBottomSheetFrame(title: 'SHEET', child: Text('body'));
+          if (enableDrag == null) {
+            showPixelBottomSheet<void>(context: context, builder: sheet);
+          } else {
+            showPixelBottomSheet<void>(
+              context: context,
+              enableDrag: enableDrag,
+              builder: sheet,
+            );
+          }
+        },
         child: const Text('open'),
       ),
     ),
@@ -46,6 +54,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 30));
     await tester.pump();
     expect(find.text('body'), findsNothing);
+  });
+
+  Future<void> dragHeaderDown(WidgetTester tester) async {
+    await tester.drag(find.text('SHEET'), const Offset(0, 600));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a sheet can be dragged down to close by default', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host());
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await dragHeaderDown(tester);
+
+    expect(find.text('body'), findsNothing);
+  });
+
+  testWidgets('a sheet can opt out of dragging', (tester) async {
+    await tester.pumpWidget(_host(enableDrag: false));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await dragHeaderDown(tester);
+
+    expect(find.text('body'), findsOneWidget);
   });
 
   testWidgets('a sheet decelerates in and accelerates out', (tester) async {

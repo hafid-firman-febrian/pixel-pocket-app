@@ -57,7 +57,7 @@ Tidak semua feature butuh 4 lapisan. Kondisi nyatanya:
 
 | Feature | `data` | `domain` | `application` | `presentation` |
 |---|:---:|:---:|:---:|:---:|
-| `transactions`, `categories`, `salary_period`, `chart`, `dashboard`, `auth`, `accounts` | ✓ | ✓ | ✓ | ✓ |
+| `transactions`, `categories`, `salary_period`, `chart`, `dashboard`, `auth`, `accounts`, `budgets` | ✓ | ✓ | ✓ | ✓ |
 | `backup` | ✓ | — | ✓ | ✓ |
 | `settings` | — | — | — | ✓ |
 
@@ -78,8 +78,8 @@ lib/
 │   ├── cache/
 │   │   └── cache_store.dart        ← wrapper shared_preferences (metadata lokal, bukan cache API)
 │   ├── database/
-│   │   ├── app_database.dart       ← Drift database + DAO registrations (schemaVersion 3: v1→v2 rekening, v2→v3 urutan rekening)
-│   │   ├── tables.dart             ← definisi tabel: Categories, SalaryPeriods, Transactions, Accounts
+│   │   ├── app_database.dart       ← Drift database + DAO registrations (schemaVersion 5: v1→v2 rekening, v2→v3 urutan rekening, v3→v4 budgets, v4→v5 pace budget)
+│   │   ├── tables.dart             ← definisi tabel: Categories, SalaryPeriods, Transactions, Accounts, Budgets
 │   │   └── default_categories.dart ← seed 19 kategori default (termasuk Admin Fee)
 │   ├── error/
 │   │   └── failure.dart
@@ -104,6 +104,7 @@ lib/
 │   ├── accounts/       ← rekening: saldo, transfer, adjust balance
 │   ├── auth/           ← PIN lock (local app lock) + Google sign-in (untuk backup)
 │   ├── backup/         ← Google Sheets backup/restore + auto-backup
+│   ├── budgets/        ← budget per kategori per periode gaji + sisa per hari
 │   ├── categories/
 │   ├── chart/
 │   ├── dashboard/
@@ -244,6 +245,23 @@ class SalaryPeriodModel {
     required this.startDate,
     required this.endDate,
     this.salaryAmount,
+  });
+}
+```
+
+### BudgetModel
+```dart
+class BudgetModel {
+  final int periodId;
+  final int categoryId;
+  final double amount;  // > 0; kategori tanpa budget tidak punya baris
+  final BudgetPace pace; // penanda pace di bar: none | weekly | daily
+
+  const BudgetModel({
+    required this.periodId,
+    required this.categoryId,
+    required this.amount,
+    this.pace = BudgetPace.none,
   });
 }
 ```
