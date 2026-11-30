@@ -6,7 +6,7 @@ Pixel Pocket is local-first: the on-device Drift/SQLite database is the source o
 
 ---
 
-## Unreleased
+## 1.3.0 — 2026-11-30
 
 This release adds **budgets**: Home now shows how much you can still spend per day in the current salary period, and how close each category is to its limit.
 
@@ -41,6 +41,30 @@ This release adds **budgets**: Home now shows how much you can still spend per d
 - **Restoring an older backup leaves you with no budgets.** Backups made before this update have no Budgets tab. They still restore, but a restore replaces everything on the phone, so budgets you had set are removed.
 - **Restoring a newer backup into an older version ignores budgets.** The older app does not read the Budgets tab.
 - **Known limitation:** backing up from an older version into the same spreadsheet leaves the Budgets tab as it was, so a later restore on the new version brings back those earlier budgets.
+
+---
+
+## 1.2.0 — 2026-11-29
+
+Covers everything merged after 1.1.0. This release makes **entering amounts** faster and tidier. The database is unchanged. No new permission.
+
+### Added
+
+- **Frequent amounts** in the add form: up to 4 amounts you used most for the selected type in the last 90 days. Tapping one replaces the amount. Admin fees are not counted.
+- **000 button** on amount fields adds three zeros at once.
+- **Negative balances** can be entered for an account's opening balance and in **Adjust balance**.
+
+### Changed
+
+- **All amount fields behave the same**: Amount, Admin fee, Opening balance, Actual balance, and Salary Amount. Each takes up to 12 digits.
+- **Salary Amount** is now shown with thousands separators.
+
+### Fixed
+
+- **The cursor no longer jumps to the end** when you edit the middle of a number.
+- **A negative balance now shows its real value** in the account form and **Adjust balance**, instead of 0. This also removes the 1.1.0 limitation that these fields took only zero or positive amounts.
+
+---
 
 ## 1.1.0 — 2026-10-07
 
