@@ -19,7 +19,7 @@ Lihat `proposal.md` (Why) untuk motivasi dan `specs/period-budget/spec.md` untuk
 
 **Non-Goals:**
 - Tidak ada BILL / tagihan yang dicadangkan, dan tidak ada kolom yang disiapkan untuknya. Bila nanti dibutuhkan, kolom ditambahkan lewat migrasi tersendiri.
-- Tidak ada budget level periode (total), karena sisa per hari sudah berperan sebagai batas total.
+- Tidak ada budget level periode yang disimpan atau membatasi, karena sisa per hari sudah berperan sebagai batas total. Total di sheet budget hanya ringkasan.
 - Tidak menyamakan perilaku fallback `ChartDao` vs `SummaryDao` yang sudah tercatat divergen di `CLAUDE.md`.
 
 ## Decisions
@@ -126,6 +126,24 @@ Alternatif yang ditolak: satu pace linear untuk semua budget (alarm palsu pada p
 
 Tab baru `Budgets` ditambahkan ke daftar tab di `sheets_data_source.dart` dengan kolom `id, period_id, category_id, amount, pace`. Sel `pace` yang kosong, tidak ada, atau tidak dikenal dibaca sebagai `none`. Spreadsheet lama yang belum punya tab ini mendapat tab saat backup berikutnya, mengikuti cara tab `Accounts` ditambahkan di 1.1.0. Saat restore, tab yang tidak ada dibaca sebagai daftar kosong. Parameter baru di `replaceAll` diberi default `const []`, sama seperti `accounts`.
 
+### 10. Total di sheet budget
+
+Total dihitung dari isi field dan tidak disimpan. Pembandingnya adalah basis yang sama dengan sisa per hari, dibaca dari `dailyAllowanceProvider`, sehingga Home dan sheet tidak punya dua definisi uang periode. Melewati basis tidak memblokir penyimpanan, karena basis masih bisa naik saat income dicatat.
+
+### 11. Pengaman perubahan yang belum disimpan
+
+`PopScope` menahan penutupan selama hasil yang akan tersimpan (nominal > 0 beserta pace) berbeda dari salinan yang diambil saat sheet dibuka. Menyimpan memakai `pop` langsung, sehingga tidak bertanya. Geser ke bawah melewati `PopScope`, jadi sheet ini mematikannya lewat opsi `enableDrag` di `showPixelBottomSheet`. Sheet lain tidak berubah. Opsi itu ditetapkan saat sheet dibuka, sehingga geser mati juga saat belum ada perubahan.
+
+Alternatif yang ditolak: penanda "pernah diubah" (tetap bertanya walau nilainya sudah kembali, sehingga pengguna terbiasa membuang tanpa membaca) dan menangani gesture geser sendiri (lebih rumit dan rawan bentrok dengan scroll daftar).
+
+### 12. Animasi buka dan tutup
+
+Satu komponen `PixelExpandable` di `core/widgets` dipakai bersama oleh kartu BUDGET dan ACCOUNTS: perubahan ukuran dan pudar selama 200 ms. Isinya tidak dibangun saat tertutup penuh.
+
+### 13. Tombol `000` mengikuti fokus
+
+`PixelAmountField` memegang `FocusNode` sendiri dan merender tombol `000` hanya saat field itu fokus.
+
 ## Risks / Trade-offs
 
 - [Restore backup lama menghapus budget yang ada di perangkat] → Sesuai semantik restore yang mengganti semua data. Dicatat di upgrade notes CHANGELOG.
@@ -133,6 +151,7 @@ Tab baru `Budgets` ditambahkan ke daftar tab di `sheets_data_source.dart` dengan
 - [Kategori diubah dari expense ke income setelah diberi budget] → Budget-nya tetap tersimpan tapi tidak ditampilkan karena kartu hanya membaca expense. Saat menyimpan sheet berikutnya, baris itu tidak ikut ditulis ulang, sehingga hilang dengan sendirinya. Tidak perlu migrasi khusus.
 - [`salaryAmount` diisi lebih besar dari gaji yang benar-benar diterima] → Basis terlalu optimis sampai pengguna mengoreksi field itu. Diterima: field itu diisi manual dan bisa diedit.
 - [Periode baru dibuat di antara dua periode lama] → Budget disalin dari periode dengan `startDate` terdekat sebelumnya, bukan dari periode yang paling baru dibuat. Sesuai spec dan konsisten dengan urutan tanggal.
+- [Sheet budget tidak bisa digeser untuk ditutup] → Tombol tutup dan tombol back tetap berfungsi. Di layar selebar ponsel, tap di area atas sheet tidak menutup sheet mana pun, dan perilaku itu tidak diubah.
 - [Home berubah cukup banyak dalam satu rilis] → Screenshot dashboard di README dan `docs/screenshots/` diperbarui, dan perubahan dijelaskan di CHANGELOG.
 
 ## Migration Plan

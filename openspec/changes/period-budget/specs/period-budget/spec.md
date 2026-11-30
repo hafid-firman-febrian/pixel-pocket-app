@@ -291,3 +291,95 @@ Penghapusan data lewat Forgot PIN SHALL ikut menghapus semua budget.
 - **GIVEN** ada budget di beberapa periode
 - **WHEN** pengguna menyelesaikan Forgot PIN
 - **THEN** tidak ada budget yang tersisa
+
+### Requirement: Total budget di sheet
+Sheet budget SHALL menampilkan jumlah semua nominal budget yang diisi dan memperbaruinya selama pengguna mengetik. Total SHALL tetap terlihat saat daftar kategori di-scroll, dan SHALL NOT disamarkan.
+
+#### Scenario: Total mengikuti ketikan
+- **GIVEN** sheet budget menampilkan total Rp 1.200.000
+- **WHEN** pengguna mengisi Transport Rp 250.000
+- **THEN** total menjadi Rp 1.450.000
+
+### Requirement: Total dibandingkan dengan uang periode
+Bila basis periode lebih dari nol, sheet SHALL menampilkan basis dan bagian yang belum dibudgetkan. Bila total melewati basis, sheet SHALL menampilkan selisihnya dalam warna peringatan, dan budget SHALL tetap bisa disimpan. Basis, bagian yang belum dibudgetkan, dan selisih SHALL mengikuti tombol samarkan saldo.
+
+#### Scenario: Masih ada yang belum dibudgetkan
+- **GIVEN** basis periode Rp 6.000.000 dan total budget Rp 1.200.000
+- **WHEN** sheet budget ditampilkan
+- **THEN** sheet menampilkan basis Rp 6.000.000 dan Rp 4.800.000 belum dibudgetkan
+
+#### Scenario: Seluruh basis dibudgetkan
+- **GIVEN** total budget sama dengan basis periode
+- **WHEN** sheet budget ditampilkan
+- **THEN** tertulis Rp 0 belum dibudgetkan tanpa warna peringatan
+
+#### Scenario: Total melewati basis
+- **GIVEN** basis periode Rp 6.000.000
+- **WHEN** total budget menjadi Rp 7.200.000
+- **THEN** sheet menampilkan bahwa total lewat Rp 1.200.000 dalam warna peringatan
+- **AND** budget tetap bisa disimpan
+
+#### Scenario: Saldo tersamar
+- **GIVEN** saldo dalam keadaan tersamar
+- **WHEN** sheet budget ditampilkan
+- **THEN** total terlihat, sedangkan basis, bagian yang belum dibudgetkan, dan selisih tampil tersamar
+
+#### Scenario: Basis nol
+- **GIVEN** basis periode nol
+- **WHEN** sheet budget ditampilkan
+- **THEN** hanya total yang tampil
+
+### Requirement: Perubahan yang belum disimpan dilindungi
+Menutup sheet budget SHALL meminta konfirmasi bila budget yang akan tersimpan (nominal lebih dari nol beserta pace-nya) berbeda dari saat sheet dibuka. Pengguna SHALL dapat melanjutkan mengisi atau membuang perubahan. Menutup dialog tanpa memilih SHALL berarti melanjutkan mengisi.
+
+#### Scenario: Tidak ada perubahan
+- **GIVEN** sheet budget belum diubah
+- **WHEN** pengguna menutupnya
+- **THEN** sheet langsung tertutup
+
+#### Scenario: Ada perubahan
+- **GIVEN** pengguna mengubah nominal atau pace sebuah budget
+- **WHEN** pengguna menekan tombol tutup atau tombol back
+- **THEN** konfirmasi tampil dan sheet tetap terbuka
+
+#### Scenario: Melanjutkan mengisi
+- **GIVEN** konfirmasi sedang tampil
+- **WHEN** pengguna memilih melanjutkan mengisi atau menutup dialog tanpa memilih
+- **THEN** sheet tetap terbuka dengan isiannya
+
+#### Scenario: Membuang perubahan
+- **GIVEN** konfirmasi sedang tampil
+- **WHEN** pengguna memilih membuang perubahan
+- **THEN** sheet tertutup dan tidak ada yang tersimpan
+
+#### Scenario: Kembali ke nilai semula
+- **GIVEN** pengguna mengubah sebuah budget lalu mengembalikan nominal dan pace-nya
+- **WHEN** pengguna menutup sheet
+- **THEN** sheet tertutup tanpa konfirmasi
+
+#### Scenario: Baris yang tidak akan tersimpan
+- **GIVEN** pengguna mengisi kategori tanpa budget, memilih pace, lalu mengosongkan nominalnya
+- **WHEN** pengguna menutup sheet
+- **THEN** sheet tertutup tanpa konfirmasi
+
+#### Scenario: Menyimpan perubahan
+- **WHEN** pengguna menyimpan perubahan
+- **THEN** sheet tertutup tanpa konfirmasi
+
+### Requirement: Sheet budget tidak ditutup dengan digeser
+Sheet budget SHALL NOT tertutup saat digeser ke bawah, ada perubahan atau tidak.
+
+#### Scenario: Header digeser ke bawah
+- **WHEN** pengguna menggeser header sheet budget ke bawah
+- **THEN** sheet tetap terbuka beserta isiannya
+
+### Requirement: Animasi buka dan tutup
+Baris tambahan di kartu BUDGET dan daftar rekening di kartu ACCOUNTS SHALL membuka dan menutup dengan animasi singkat, dan ikon panahnya SHALL berputar mengikutinya.
+
+#### Scenario: Membuka
+- **WHEN** pengguna membuka baris tambahan atau daftar rekening
+- **THEN** isinya muncul bertahap dan ikon panah berputar
+
+#### Scenario: Menutup
+- **WHEN** pengguna menutupnya
+- **THEN** isinya tetap terlihat selama animasi, lalu hilang
