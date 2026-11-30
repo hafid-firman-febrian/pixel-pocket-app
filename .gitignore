@@ -49,3 +49,8 @@ docs/superpowers/
 
 # Superpowers brainstorm companion (local mockups)
 .superpowers/
+
+# OpenSpec generated AI skills
+.agents/skills/openspec-*
+.agents/skills/.openspec-target
+.claude/skills/openspec-*
