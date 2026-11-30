@@ -70,6 +70,13 @@
 - [x] 11.5 Tambahkan kolom `pace` ke backup dan restore. Verifikasi di test serialisasi dan restore bahwa pace round-trip, dan sel kosong atau tidak dikenal menjadi `none`
 - [x] 11.6 Perbarui CHANGELOG, `CLAUDE.md`, dan `docs/screenshots/dashboard.png`. Verifikasi dengan `flutter analyze`, `flutter test`, dan update di emulator dari build v4 berisi budget ke v5 tanpa kehilangan data
 
+## 12. Penyesuaian tampilan
+
+- [x] 12.1 Tampilkan tombol `000` di `PixelAmountField` hanya saat field-nya fokus. Verifikasi dengan widget test untuk field tidak fokus, pindah fokus antar field, tombol tetap tampil setelah ditekan, dan tinggi field yang tidak berubah
+- [x] 12.2 Tambahkan total budget dan perbandingannya dengan basis periode di `BudgetFormSheet`. Verifikasi dengan widget test untuk total yang mengikuti ketikan, seluruh basis terpakai, lewat basis yang tetap bisa disimpan, saldo tersamar, basis nol, dan total yang diam saat daftar di-scroll
+- [x] 12.3 Buat `PixelExpandable` dan pakai untuk Show more / Show less di `BudgetCard` serta daftar di `AccountsCard`, dengan ikon panah yang berputar. Verifikasi dengan widget test animasi buka dan tutup
+- [x] 12.4 Minta konfirmasi saat menutup sheet budget yang berubah, dan matikan geser lewat opsi `enableDrag` di `showPixelBottomSheet`. Verifikasi dengan widget test untuk tiap cara menutup, lanjut mengisi, buang, nilai yang dikembalikan, simpan, dan geser
+
 ## Workflow follow-up
 
 - Bump versi dan tulis report rilis lewat skill `flutter-release-report` setelah change selesai.
