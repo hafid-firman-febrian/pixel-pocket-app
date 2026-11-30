@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:pixel_pocket/core/database/app_database.dart';
+import 'package:pixel_pocket/features/budgets/domain/models/budget_pace.dart';
 
 const categoriesHeader = ['id', 'name', 'color', 'type'];
 const salaryPeriodsHeader = ['id', 'name', 'start_date', 'end_date', 'salary_amount'];
@@ -11,6 +12,7 @@ const transactionsHeader = [
 const accountsHeader = [
   'id', 'name', 'color', 'opening_balance', 'is_archived', 'sort_order',
 ];
+const budgetsHeader = ['id', 'period_id', 'category_id', 'amount', 'pace'];
 
 String _s(Object? v) => v == null ? '' : v.toString();
 String? _nullable(Object? v) {
@@ -84,6 +86,17 @@ AccountsCompanion accountFromRow(List<Object?> r) => AccountsCompanion(
   openingBalance: Value(_doubleN(r[3]) ?? 0),
   isArchived: Value(r[4].toString().toLowerCase() == 'true'),
   sortOrder: Value(_intN(r[5]) ?? 0),
+);
+
+List<Object?> budgetToRow(Budget b) =>
+    [_s(b.id), _s(b.periodId), _s(b.categoryId), _s(b.amount), _s(b.pace)];
+
+BudgetsCompanion budgetFromRow(List<Object?> r) => BudgetsCompanion(
+  id: Value(_int(r[0])),
+  periodId: Value(_int(r[1])),
+  categoryId: Value(_int(r[2])),
+  amount: Value(_double(r[3])),
+  pace: Value(BudgetPace.parse(_nullable(r[4])).name),
 );
 
 class RemoteBackupSummary {

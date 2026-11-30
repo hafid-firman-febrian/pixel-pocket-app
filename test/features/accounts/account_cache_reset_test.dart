@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:pixel_pocket/core/cache/cache_store.dart';
 import 'package:pixel_pocket/core/database/app_database.dart';
 import 'package:pixel_pocket/features/accounts/presentation/states/account_state.dart';
@@ -12,7 +13,16 @@ import 'package:pixel_pocket/features/auth/data/repositories/pin_repository.dart
 import 'package:pixel_pocket/features/auth/presentation/controllers/pin_controller.dart';
 import 'package:pixel_pocket/features/backup/application/services/backup_service.dart';
 import 'package:pixel_pocket/features/backup/presentation/controllers/backup_controller.dart';
+import 'package:pixel_pocket/features/budgets/domain/models/daily_allowance.dart';
+import 'package:pixel_pocket/features/budgets/presentation/states/budget_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+String _day(int offset) {
+  final now = DateTime.now();
+  return DateFormat(
+    'yyyy-MM-dd',
+  ).format(DateTime(now.year, now.month, now.day + offset));
+}
 
 class _FakePinService extends PinService {
   _FakePinService() : super(PinRepository(PinLocalDataSource()));
@@ -37,8 +47,25 @@ class _RestoringBackupService implements BackupService {
 
   @override
   Future<void> restore() => db.replaceAll(
-        categories: const [],
-        salaryPeriods: const [],
+        categories: [
+          CategoriesCompanion.insert(
+            id: const Value(1),
+            name: 'Meal',
+            type: 'expense',
+          ),
+        ],
+        salaryPeriods: [
+          SalaryPeriodsCompanion.insert(
+            id: const Value(1),
+            name: 'Restored',
+            startDate: _day(-5),
+            endDate: _day(4),
+            salaryAmount: const Value(2000000),
+          ),
+        ],
+        budgets: [
+          BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 700000),
+        ],
         accounts: [
           AccountsCompanion.insert(
             id: const Value(1),
@@ -77,6 +104,36 @@ void main() {
         pinResetServiceProvider.overrideWithValue(_WipingResetService(db)),
         backupServiceProvider.overrideWithValue(_RestoringBackupService(db)),
       ],
+    );
+    await db.into(db.categories).insert(
+          CategoriesCompanion.insert(
+            id: const Value(1),
+            name: 'Meal',
+            type: 'expense',
+          ),
+        );
+    await db.into(db.salaryPeriods).insert(
+          SalaryPeriodsCompanion.insert(
+            id: const Value(1),
+            name: 'Now',
+            startDate: _day(-5),
+            endDate: _day(4),
+            salaryAmount: const Value(1000000),
+          ),
+        );
+    await db.into(db.budgets).insert(
+          BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 400000),
+        );
+    container.listen(budgetsForPeriodProvider(1), (_, _) {});
+    container.listen(dailyAllowanceProvider, (_, _) {});
+    container.listen(budgetProgressProvider, (_, _) {});
+    expect(
+      (await container.read(budgetProgressProvider.future)).single.budget,
+      400000,
+    );
+    expect(
+      (await container.read(dailyAllowanceProvider.future)).basis,
+      1000000,
     );
     await db.into(db.accounts).insert(
           AccountsCompanion.insert(
@@ -136,6 +193,39 @@ void main() {
     expect(
       (await container.read(accountBalancesProvider.future)).single.balance,
       69000,
+    );
+  });
+
+  test('a forgot-PIN wipe drops the budgets and the allowance', () async {
+    await container.read(pinControllerProvider.notifier).resetForgottenPin();
+
+    expect(await container.read(budgetsForPeriodProvider(1).future), isEmpty);
+    expect(await container.read(budgetProgressProvider.future), isEmpty);
+    expect(
+      (await container.read(dailyAllowanceProvider.future)).mode,
+      AllowanceMode.noPeriod,
+    );
+  });
+
+  test('restoring a backup refreshes the budgets and the allowance', () async {
+    container.listen(backupControllerProvider, (_, _) {});
+
+    expect(
+      await container.read(backupControllerProvider.notifier).restore(),
+      isTrue,
+    );
+
+    expect(
+      (await container.read(budgetsForPeriodProvider(1).future)).single.amount,
+      700000,
+    );
+    expect(
+      (await container.read(budgetProgressProvider.future)).single.budget,
+      700000,
+    );
+    expect(
+      (await container.read(dailyAllowanceProvider.future)).basis,
+      2000000,
     );
   });
 }

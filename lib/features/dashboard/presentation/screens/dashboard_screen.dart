@@ -12,42 +12,38 @@ import 'package:pixel_pocket/core/widgets/pixel_card.dart';
 import 'package:pixel_pocket/core/widgets/pixel_error_view.dart';
 import 'package:pixel_pocket/features/accounts/presentation/screens/widgets/accounts_card.dart';
 import 'package:pixel_pocket/features/accounts/presentation/states/account_state.dart';
+import 'package:pixel_pocket/features/budgets/domain/models/budget_progress.dart';
+import 'package:pixel_pocket/features/budgets/domain/models/daily_allowance.dart';
+import 'package:pixel_pocket/features/budgets/presentation/screens/widgets/allowance_hero_card.dart';
+import 'package:pixel_pocket/features/budgets/presentation/screens/widgets/budget_card.dart';
+import 'package:pixel_pocket/features/budgets/presentation/states/budget_state.dart';
+import 'package:pixel_pocket/features/categories/presentation/states/category_state.dart';
 import 'package:pixel_pocket/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:pixel_pocket/features/dashboard/domain/models/category_summary.dart';
-import 'package:pixel_pocket/features/dashboard/domain/models/transaction_summary.dart';
 import 'package:pixel_pocket/features/dashboard/presentation/states/dashboard_state.dart';
 import 'package:pixel_pocket/features/dashboard/presentation/screens/widgets/period_filter_card.dart';
-import 'package:pixel_pocket/features/dashboard/presentation/screens/widgets/expenses_by_category_card.dart';
 import 'package:pixel_pocket/features/dashboard/presentation/screens/widgets/recent_transactions_card.dart';
-import 'package:pixel_pocket/features/dashboard/presentation/screens/widgets/transaction_summary_card.dart';
 import 'package:pixel_pocket/features/transactions/domain/models/transaction_model.dart';
+import 'package:pixel_pocket/features/salary_period/domain/models/salary_period_model.dart';
 import 'package:pixel_pocket/features/salary_period/presentation/states/salary_period_state.dart';
 import 'package:pixelarticons/pixel.dart';
-import 'package:skeletonizer/skeletonizer.dart';
-
-const _placeholderSummary = TransactionSummary(
-  totalIncome: 0000000,
-  totalExpense: 0000000,
-  balance: 0000000,
-  transactionCount: 12,
-);
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final summaryAsync = ref.watch(dashboardSummaryProvider);
-    final byCategoryAsync = ref.watch(expensesByCategoryProvider);
+    final allowanceAsync = ref.watch(dailyAllowanceProvider);
+    final budgetAsync = ref.watch(budgetProgressProvider);
+    final period = ref.watch(effectivePeriodProvider).valueOrNull;
     final recentAsync = ref.watch(recentTransactionsProvider);
 
     // Every section failed (typically offline): collapse the three inline
     // errors into one centered error with a single retry.
     final allFailed =
-        summaryAsync.hasError &&
-        !summaryAsync.hasValue &&
-        byCategoryAsync.hasError &&
-        !byCategoryAsync.hasValue &&
+        allowanceAsync.hasError &&
+        !allowanceAsync.hasValue &&
+        budgetAsync.hasError &&
+        !budgetAsync.hasValue &&
         recentAsync.hasError &&
         !recentAsync.hasValue;
 
@@ -62,7 +58,7 @@ class DashboardScreen extends ConsumerWidget {
               ? _OfflineBody(
                   onLock: () =>
                       ref.read(authControllerProvider.notifier).lock(),
-                  failure: asFailure(summaryAsync.error),
+                  failure: asFailure(allowanceAsync.error),
                   onRetry: () => _refresh(ref),
                 )
               : ListView(
@@ -84,43 +80,19 @@ class DashboardScreen extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (summaryAsync.hasError && !summaryAsync.hasValue)
-                            PixelErrorView(
-                              failure: asFailure(summaryAsync.error),
-                              onRetry: () =>
-                                  ref.invalidate(dashboardSummaryProvider),
-                              compact: true,
-                            )
-                          else
-                            Skeletonizer(
-                              enabled:
-                                  summaryAsync.isLoading &&
-                                  !summaryAsync.hasValue,
-                              child: TransactionSummaryCard(
-                                summary:
-                                    summaryAsync.valueOrNull ??
-                                    _placeholderSummary,
-                              ),
-                            ),
-                          SizedBox(height: AppSpacing.section),
-                          Text(
-                            'ACCOUNTS · CURRENT BALANCE',
-                            style: AppTextStyles.bodyNormal,
+                          _AllowanceSection(
+                            allowanceAsync: allowanceAsync,
+                            onRetry: () => _retryAllowance(ref),
                           ),
-                          SizedBox(height: AppSpacing.section),
-                          const AccountsCard(),
-                          SizedBox(height: AppSpacing.section),
-                          Text(
-                            'EXPENSES BY CATEGORY',
-                            style: AppTextStyles.bodyNormal,
+                          const SizedBox(height: AppSpacing.section),
+                          const AccountsCard(collapsible: true),
+                          const SizedBox(height: AppSpacing.section),
+                          _BudgetSection(
+                            budgetAsync: budgetAsync,
+                            period: period,
+                            onRetry: () => _retryBudget(ref),
                           ),
-                          SizedBox(height: AppSpacing.section),
-                          _ExpensesByCategorySection(
-                            byCategoryAsync: byCategoryAsync,
-                            onRetry: () =>
-                                ref.invalidate(expensesByCategoryProvider),
-                          ),
-                          SizedBox(height: AppSpacing.section),
+                          const SizedBox(height: AppSpacing.section),
                           _RecentTransactionsSection(
                             recentAsync: recentAsync,
                             onRetry: () =>
@@ -137,12 +109,24 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   Future<void> _refresh(WidgetRef ref) async {
-    ref.invalidate(salaryPeriodProvider);
-    ref.invalidate(dashboardSummaryProvider);
-    ref.invalidate(expensesByCategoryProvider);
+    ref.invalidate(todayProvider);
+    _retryAllowance(ref);
+    _retryBudget(ref);
     ref.invalidate(recentTransactionsProvider);
     ref.invalidate(accountBalancesProvider);
-    await ref.read(dashboardSummaryProvider.future);
+    await ref.read(budgetProgressProvider.future);
+  }
+
+  void _retryAllowance(WidgetRef ref) {
+    ref.invalidate(salaryPeriodProvider);
+    ref.invalidate(dashboardSummaryProvider);
+  }
+
+  void _retryBudget(WidgetRef ref) {
+    ref.invalidate(salaryPeriodProvider);
+    ref.invalidate(categoriesProvider);
+    ref.invalidate(expensesByCategoryProvider);
+    ref.invalidate(budgetsForPeriodProvider);
   }
 }
 
@@ -273,33 +257,53 @@ class _RecentTransactionsSection extends StatelessWidget {
   }
 }
 
-class _ExpensesByCategorySection extends StatelessWidget {
-  const _ExpensesByCategorySection({
-    required this.byCategoryAsync,
+class _AllowanceSection extends StatelessWidget {
+  const _AllowanceSection({
+    required this.allowanceAsync,
     required this.onRetry,
   });
 
-  final AsyncValue<List<CategorySummary>> byCategoryAsync;
+  final AsyncValue<DailyAllowance> allowanceAsync;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    if (byCategoryAsync.hasError && !byCategoryAsync.hasValue) {
+    if (allowanceAsync.hasError && !allowanceAsync.hasValue) {
       return PixelErrorView(
-        failure: asFailure(byCategoryAsync.error),
+        failure: asFailure(allowanceAsync.error),
         onRetry: onRetry,
         compact: true,
       );
     }
+    final allowance = allowanceAsync.valueOrNull;
+    if (allowance == null) return const AllowanceHeroSkeleton();
+    return AllowanceHeroCard(allowance: allowance);
+  }
+}
 
-    final items = byCategoryAsync.valueOrNull;
-    if (byCategoryAsync.isLoading && items == null) {
-      return const ExpensesByCategoryCardSkeleton();
+class _BudgetSection extends StatelessWidget {
+  const _BudgetSection({
+    required this.budgetAsync,
+    required this.period,
+    required this.onRetry,
+  });
+
+  final AsyncValue<List<BudgetProgress>> budgetAsync;
+  final SalaryPeriodModel? period;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (budgetAsync.hasError && !budgetAsync.hasValue) {
+      return PixelErrorView(
+        failure: asFailure(budgetAsync.error),
+        onRetry: onRetry,
+        compact: true,
+      );
     }
-    if (items == null || items.isEmpty) {
-      return const _CardMessage('No expenses for this period.');
-    }
-    return ExpensesByCategoryCard(items: items);
+    final items = budgetAsync.valueOrNull;
+    if (items == null) return const BudgetCardSkeleton();
+    return BudgetCard(items: items, period: period);
   }
 }
 

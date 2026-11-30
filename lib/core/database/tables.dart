@@ -49,3 +49,19 @@ class Accounts extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+class Budgets extends Table {
+  IntColumn get id => integer()();
+  IntColumn get periodId => integer()();
+  IntColumn get categoryId => integer()();
+  RealColumn get amount => real()();
+  TextColumn get pace => text().withDefault(const Constant('none'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {periodId, categoryId},
+      ];
+}

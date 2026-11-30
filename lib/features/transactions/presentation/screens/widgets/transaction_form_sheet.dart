@@ -6,9 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:pixel_pocket/core/error/failure.dart';
 import 'package:pixel_pocket/core/theme/app_color.dart';
 import 'package:pixel_pocket/core/theme/app_spacing.dart';
-import 'package:pixel_pocket/core/theme/app_text_style.dart';
-import 'package:pixel_pocket/core/utils/currency_formatter.dart';
-import 'package:pixel_pocket/core/utils/thousands_input_formatter.dart';
+import 'package:pixel_pocket/core/utils/amount_editing_controller.dart';
+import 'package:pixel_pocket/core/widgets/pixel_amount_field.dart';
 import 'package:pixel_pocket/core/widgets/pixel_bottom_sheet.dart';
 import 'package:pixel_pocket/core/widgets/pixel_button.dart';
 import 'package:pixel_pocket/core/widgets/pixel_field_label.dart';
@@ -21,6 +20,7 @@ import 'package:pixel_pocket/features/categories/domain/models/category_model.da
 import 'package:pixel_pocket/features/categories/presentation/states/category_state.dart';
 import 'package:pixel_pocket/features/transactions/domain/models/transaction_model.dart';
 import 'package:pixel_pocket/features/transactions/presentation/controllers/transaction_controller.dart';
+import 'package:pixel_pocket/features/transactions/presentation/screens/widgets/amount_suggestion_chips.dart';
 import 'package:pixel_pocket/features/transactions/presentation/states/transaction_state.dart';
 
 class TransactionFormSheet extends ConsumerStatefulWidget {
@@ -53,8 +53,8 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   final _formKey = GlobalKey<FormState>();
   final _dateFormat = DateFormat('yyyy-MM-dd');
 
-  late final TextEditingController _amountController;
-  late final TextEditingController _feeController;
+  late final AmountEditingController _amountController;
+  late final AmountEditingController _feeController;
   late final TextEditingController _descriptionController;
 
   late String _type;
@@ -79,13 +79,8 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     _toAccountId = existing?.toAccountId;
     _allowNoAccount =
         existing != null && !existing.isTransfer && existing.accountId == null;
-    _amountController = TextEditingController(
-      text: existing != null ? CurrencyFormatter.input(existing.amount) : '0',
-    );
-    final fee = existing?.feeAmount ?? 0;
-    _feeController = TextEditingController(
-      text: fee > 0 ? CurrencyFormatter.input(fee) : '0',
-    );
+    _amountController = AmountEditingController(amount: existing?.amount ?? 0);
+    _feeController = AmountEditingController(amount: existing?.feeAmount ?? 0);
     _descriptionController = TextEditingController(
       text: existing?.description ?? '',
     );
@@ -147,26 +142,10 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     ('+100K', 100000),
   ];
 
-  int _currentAmount() =>
-      CurrencyFormatter.parse(_amountController.text).toInt();
-
-  void _setAmount(int value) {
-    final clamped = value < 0 ? 0 : value;
-    final text = clamped == 0
-        ? '0'
-        : CurrencyFormatter.input(clamped.toDouble());
-    _amountController.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
-
-  void _bumpAmount(int delta) => _setAmount(_currentAmount() + delta);
-
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final amount = CurrencyFormatter.parse(_amountController.text);
+    final amount = _amountController.amount;
     final description = _descriptionController.text.trim();
     final note = description.isEmpty ? null : description;
     final date = _dateFormat.format(_date);
@@ -175,7 +154,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
 
     final bool ok;
     if (_isTransfer) {
-      final fee = CurrencyFormatter.parse(_feeController.text);
+      final fee = _feeController.amount;
       ok = existing != null
           ? await controller.editTransfer(
               id: existing.id,
@@ -306,61 +285,31 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                   PixelIconButton(
                     icon: Pixel.minus,
                     variant: PixelButtonVariant.primary,
-                    onPressed: () => _bumpAmount(-1000),
+                    onPressed: () => _amountController.add(-1000),
                   ),
                   const SizedBox(width: AppSpacing.s8),
                   Expanded(
-                    child: TextFormField(
+                    child: PixelAmountField(
                       controller: _amountController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: const [ThousandsInputFormatter()],
-                      style: AppTextStyles.numericMd,
-                      decoration: InputDecoration(
-                        prefixText: 'Rp ',
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.s12,
-                          vertical: AppSpacing.s12,
-                        ),
-                        suffixIconConstraints: const BoxConstraints(
-                          minWidth: 34,
-                          minHeight: 34,
-                        ),
-                        suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _amountController,
-                          builder: (context, value, _) {
-                            if (CurrencyFormatter.parse(value.text) <= 0) {
-                              return const SizedBox.shrink();
-                            }
-                            return GestureDetector(
-                              onTap: () => _setAmount(0),
-                              behavior: HitTestBehavior.opaque,
-                              child: const Icon(
-                                Pixel.close,
-                                size: 16,
-                                color: AppColors.textMuted,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      validator: (v) {
-                        if (CurrencyFormatter.parse(v ?? '') <= 0) {
-                          return 'Enter a valid amount';
-                        }
-                        return null;
-                      },
+                      showClear: true,
+                      validator: (_) => _amountController.amount <= 0
+                          ? 'Enter a valid amount'
+                          : null,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.s8),
                   PixelIconButton(
                     icon: Pixel.plus,
                     variant: PixelButtonVariant.primary,
-                    onPressed: () => _bumpAmount(1000),
+                    onPressed: () => _amountController.add(1000),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.s12),
+              AmountSuggestionChips(
+                type: _type,
+                onSelected: (amount) => _amountController.amount = amount,
+              ),
               Wrap(
                 spacing: AppSpacing.s6,
                 runSpacing: AppSpacing.s6,
@@ -370,7 +319,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       label: label,
                       variant: PixelButtonVariant.surface,
                       size: PixelButtonSize.sm,
-                      onPressed: () => _bumpAmount(value),
+                      onPressed: () => _amountController.add(value.toDouble()),
                     ),
                 ],
               ),
@@ -483,20 +432,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       ),
       const SizedBox(height: AppSpacing.section),
       const PixelFieldLabel('ADMIN FEE (OPTIONAL)'),
-      TextFormField(
-        controller: _feeController,
-        keyboardType: TextInputType.number,
-        inputFormatters: const [ThousandsInputFormatter()],
-        style: AppTextStyles.numericMd,
-        decoration: const InputDecoration(
-          prefixText: 'Rp ',
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: AppSpacing.s12,
-            vertical: AppSpacing.s12,
-          ),
-        ),
-      ),
+      PixelAmountField(controller: _feeController),
       const SizedBox(height: AppSpacing.section),
     ];
   }

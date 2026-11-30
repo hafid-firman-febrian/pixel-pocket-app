@@ -8,4 +8,5 @@ class CacheKeys {
   static const String chart = 'cache:chart';
   static const String categories = 'cache:categories';
   static const String salaryPeriods = 'cache:salary-periods';
+  static const String accountsExpanded = 'ui:accounts-expanded';
 }

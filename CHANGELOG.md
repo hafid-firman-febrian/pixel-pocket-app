@@ -6,6 +6,42 @@ Pixel Pocket is local-first: the on-device Drift/SQLite database is the source o
 
 ---
 
+## Unreleased
+
+This release adds **budgets**: Home now shows how much you can still spend per day in the current salary period, and how close each category is to its limit.
+
+### Added
+
+- **Daily allowance** at the top of Home. It takes whichever is larger, the period's Salary Amount or the income recorded in it, subtracts the period's expenses, and divides what is left by the days left, today included. Transfers and adjustments are not counted. If you have spent more than that, it shows how much you are over instead. For a finished period it shows your average spending per day, and for a period that has not started it shows the amount per day over the whole period.
+- **Budget per category** for each salary period, set with **Set budget** or **Edit** on Home. Budgets are optional and apply to the period picked in the filter. Each budgeted category shows a bar, and turns red with the difference when you go over.
+- **Pace per budget.** Pick **None**, **Weekly**, or **Daily** under a budget's amount. Daily puts a marker on the bar at today, for spending you expect every day. Weekly puts it at the end of the current week, counting weeks from the first day of the period, and unused amounts carry over. None, the default, shows no marker, for spending that comes and goes. The marker only shows in the current period and disappears once the budget is used up.
+- A new salary period starts with a copy of the budgets from the period before it, pace included.
+- **Total budget** at the bottom of the budget sheet adds up the amounts as you type, and shows how much of the period's money is not budgeted yet. It turns red if the total goes past that money; you can still save. The period's money is the same figure the daily allowance uses, and those two amounts follow the eye toggle.
+- **Unsaved changes are protected.** Closing the budget sheet with changes you have not saved asks whether to discard them or keep editing. The budget sheet no longer closes by dragging it down, because that would skip the question.
+
+### Changed
+
+- **Home is less crowded.** The daily allowance replaces the Balance card. The per day figure is always visible; the remaining amount, income, and expense still follow the eye toggle. With **All Periods** selected, the card shows your balance.
+- **Accounts** starts folded into one row with the total and the number of accounts. Tap it to open the list; Home remembers how you left it.
+- **Expenses by category** is now part of the **Budget** card. Categories without a budget are listed under **Other spending**.
+- **Show more, Show less, and the Accounts row** now open and close with a short animation, and their arrows turn with it.
+- **Recent** shows 3 transactions instead of 5.
+- **The 000 button** on amount fields now shows only while you are typing in that field. On an empty field it could look like a value of 000.
+- **Google Sheets backup** gains a **Budgets** tab. An existing spreadsheet gets it on the next backup.
+- **Forgot PIN** now also erases budgets.
+
+### Fixed
+
+- **Editing the salary period picked in the filter** now updates Home right away. It used to keep the old values until the period was picked again.
+- **Leaving the app open past midnight** no longer keeps Home on the previous day. The date is checked again when you come back to the app.
+
+### Upgrade notes
+
+- **Automatic database upgrade (schema 3 → 5).** It runs once on first launch and only adds an empty budgets table. No transaction, category, salary period, or account is changed.
+- **Restoring an older backup leaves you with no budgets.** Backups made before this update have no Budgets tab. They still restore, but a restore replaces everything on the phone, so budgets you had set are removed.
+- **Restoring a newer backup into an older version ignores budgets.** The older app does not read the Budgets tab.
+- **Known limitation:** backing up from an older version into the same spreadsheet leaves the Budgets tab as it was, so a later restore on the new version brings back those earlier budgets.
+
 ## 1.1.0 — 2026-10-07
 
 Covers everything merged after 1.0.5. This release adds **accounts**: you can now track where your money sits (bank accounts, e-wallets, cash), move it between accounts, and see how much each one spent. The database moves from schema 1 to schema 3. The upgrade runs automatically on first launch and keeps every existing transaction. No new permission.

@@ -95,6 +95,7 @@ class BackupRepository {
       final periods = await _db.select(_db.salaryPeriods).get();
       final txs = await _db.select(_db.transactions).get();
       final accounts = await _db.select(_db.accounts).get();
+      final budgets = await _db.select(_db.budgets).get();
 
       await _sheets.writeTab(id, 'Categories', [
         categoriesHeader,
@@ -109,6 +110,11 @@ class BackupRepository {
         accountsHeader,
         ...accounts.map(accountToRow),
       ]);
+      await _sheets.ensureTab(id, 'Budgets');
+      await _sheets.writeTab(id, 'Budgets', [
+        budgetsHeader,
+        ...budgets.map(budgetToRow),
+      ]);
       await _sheets.writeTab(id, 'Transactions', [
         transactionsHeader,
         ...txs.map(transactionToRow),
@@ -116,11 +122,12 @@ class BackupRepository {
       final now = DateTime.now();
       await _sheets.writeTab(id, 'Metadata', [
         ['key', 'value'],
-        ['schema_version', '2'],
+        ['schema_version', '3'],
         ['last_backup_at', now.toIso8601String()],
         ['categories', '${cats.length}'],
         ['salary_periods', '${periods.length}'],
         ['accounts', '${accounts.length}'],
+        ['budgets', '${budgets.length}'],
         ['transactions', '${txs.length}'],
       ]);
       await _meta.setLastBackupAt(now);
@@ -140,6 +147,7 @@ class BackupRepository {
       final accounts =
           _dropHeader(await _sheets.readTabIfExists(id, 'Accounts'));
       final txs = _dropHeader(await _sheets.readTab(id, 'Transactions'));
+      final budgets = _dropHeader(await _sheets.readTabIfExists(id, 'Budgets'));
       if (cats.isEmpty && periods.isEmpty && accounts.isEmpty && txs.isEmpty) {
         throw const Failure(message: 'No backup found to restore.');
       }
@@ -155,6 +163,9 @@ class BackupRepository {
             .toList(),
         transactions: txs
             .map((r) => transactionFromRow(padRow(r, transactionsHeader.length)))
+            .toList(),
+        budgets: budgets
+            .map((r) => budgetFromRow(padRow(r, budgetsHeader.length)))
             .toList(),
       );
       await _clearRestoreDecision();

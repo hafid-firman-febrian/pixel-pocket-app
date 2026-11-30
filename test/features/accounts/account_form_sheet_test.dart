@@ -73,6 +73,17 @@ void main() {
     expect(find.text('NEW ACCOUNT'), findsNothing);
   });
 
+  testWidgets('the sign toggle saves a negative opening balance',
+      (tester) async {
+    await open(tester);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Kartu Kredit');
+    await tester.enterText(find.byType(TextFormField).at(1), '500000');
+    await tester.tap(find.text('+/-'));
+    await tester.pump();
+    await save(tester);
+    expect(controller.created.single.$3, -500000.0);
+  });
+
   testWidgets('a service error is shown', (tester) async {
     await open(
       tester,

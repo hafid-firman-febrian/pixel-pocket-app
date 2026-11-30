@@ -32,16 +32,22 @@ final selectedPeriodProvider = StateProvider<PeriodSelection>(
 
 final balanceHiddenProvider = StateProvider<bool>((ref) => true);
 
+final todayProvider = Provider<DateTime>((ref) => _todayFloor());
+
 final effectivePeriodProvider = FutureProvider<SalaryPeriodModel?>((ref) async {
   final selection = ref.watch(selectedPeriodProvider);
   switch (selection) {
     case AllPeriods():
       return null;
     case SpecificPeriod(:final period):
+      final periods = await ref.watch(salaryPeriodProvider.future);
+      for (final p in periods) {
+        if (p.id == period.id) return p;
+      }
       return period;
     case AutoPeriod():
       final periods = await ref.watch(salaryPeriodProvider.future);
-      return _periodForToday(periods, _todayFloor());
+      return _periodForToday(periods, ref.watch(todayProvider));
   }
 });
 
@@ -69,7 +75,7 @@ final recentTransactionsProvider = FutureProvider<List<TransactionModel>>((
   final period = await ref.watch(effectivePeriodProvider.future);
   return ref
       .watch(transactionServiceProvider)
-      .list(TransactionFilter(salaryPeriodId: period?.id, limit: 5));
+      .list(TransactionFilter(salaryPeriodId: period?.id, limit: 3));
 });
 
 

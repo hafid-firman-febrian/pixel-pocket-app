@@ -11,12 +11,4 @@ class TransactionSummary {
     required this.balance,
     required this.transactionCount,
   });
-
-  double get spentPercentage {
-    if (totalIncome <= 0) return 0;
-    return totalExpense / totalIncome;
-  }
-
-  String get spentPercentageString =>
-      '${(spentPercentage * 100).toStringAsFixed(0)}%';
 }

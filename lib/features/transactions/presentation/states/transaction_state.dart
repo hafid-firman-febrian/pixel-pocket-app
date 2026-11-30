@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:pixel_pocket/features/salary_period/domain/models/salary_period_model.dart';
+import 'package:pixel_pocket/features/transactions/application/services/transaction_service.dart';
 import 'package:pixel_pocket/features/transactions/domain/models/transaction_filter.dart';
 
 enum RangeUnit { day, week, month, year, all }
@@ -184,3 +185,11 @@ final transactionSearchProvider = StateProvider<String>((ref) => '');
 /// outside the Transactions tab (dashboard, chart) watch it so a save made
 /// from the navbar's + button on any tab shows up there right away.
 final transactionsRevisionProvider = StateProvider<int>((ref) => 0);
+
+final frequentAmountsProvider = FutureProvider.family<List<double>, String>((
+  ref,
+  type,
+) {
+  ref.watch(transactionsRevisionProvider);
+  return ref.watch(transactionServiceProvider).frequentAmounts(type);
+});
