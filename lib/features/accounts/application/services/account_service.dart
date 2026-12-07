@@ -25,12 +25,14 @@ class AccountService {
     required String name,
     String? color,
     double openingBalance = 0,
+    bool isSavings = false,
   }) async {
     final valid = await _validName(name);
     return _repo.create(
       name: valid,
       color: color,
       openingBalance: openingBalance,
+      isSavings: isSavings,
     );
   }
 
@@ -39,6 +41,7 @@ class AccountService {
     required String name,
     String? color,
     required double openingBalance,
+    bool? isSavings,
   }) async {
     final valid = await _validName(name, exceptId: id);
     await _repo.update(
@@ -46,6 +49,7 @@ class AccountService {
       name: valid,
       color: color,
       openingBalance: openingBalance,
+      isSavings: isSavings,
     );
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pixel_pocket/core/database/app_database.dart';
 import 'package:pixel_pocket/features/budgets/application/services/budget_service.dart';
 import 'package:pixel_pocket/features/budgets/data/datasources/budget_dao.dart';
+import 'package:pixel_pocket/features/budgets/data/datasources/savings_dao.dart';
 import 'package:pixel_pocket/features/budgets/data/repositories/budget_repository.dart';
 import 'package:pixel_pocket/features/salary_period/application/services/salary_period_service.dart';
 import 'package:pixel_pocket/features/salary_period/data/datasources/salary_period_dao.dart';
@@ -16,7 +17,7 @@ void main() {
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
-    budgets = BudgetService(BudgetRepository(BudgetDao(db)));
+    budgets = BudgetService(BudgetRepository(BudgetDao(db), SavingsDao(db)));
     service = SalaryPeriodService(
       SalaryPeriodRepository(SalaryPeriodDao(db)),
       budgets,

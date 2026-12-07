@@ -278,8 +278,8 @@ void main() {
       final sheets = _WritableSheets(_populatedTabs());
       await _repo(db, meta, sheets).backup();
 
-      expect(sheets.ensured, ['Accounts', 'Budgets']);
-      expect(sheets.written, containsAll(['Accounts', 'Budgets']));
+      expect(sheets.ensured, ['Accounts', 'Budgets', 'Savings']);
+      expect(sheets.written, containsAll(['Accounts', 'Budgets', 'Savings']));
     });
 
     test('a successful restore clears the flag', () async {

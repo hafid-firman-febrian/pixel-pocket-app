@@ -6,6 +6,34 @@ Pixel Pocket is local-first: the on-device Drift/SQLite database is the source o
 
 ---
 
+## Unreleased
+
+This release adds **savings**: money you set aside each salary period no longer counts as money you can spend per day.
+
+### Added
+
+- **Savings accounts.** Turn on **Savings account** in an account's form to mark it. You can mark more than one.
+- **Savings target per period.** Set it in the **SAVINGS** field at the top of the budget sheet. A new salary period starts with a copy of the target from the period before it, like budgets.
+- **Savings come out of the daily allowance.** The allowance now takes the period's money, subtracts your savings and your expenses, then divides by the days left. Your savings for a period are whichever is larger: the target, or what you moved into savings accounts in that period minus what you took back out. The target is set aside from the first day, so moving money to savings later does not lower the allowance again. Taking money back out only raises the allowance while you are still above the target.
+- **SAVINGS row on Home**, for example `Rp 600.000 of Rp 1.000.000`. It turns green once the target is reached and follows the eye toggle. Without a target it shows only what you moved to savings, and it is hidden when there is neither.
+- **Google Sheets backup** gains a **Savings** tab and an `is_savings` column in **Accounts**. An existing spreadsheet gets them on the next backup.
+
+### Changed
+
+- **The budget sheet's summary** now reads period money, savings, and what is left unbudgeted. The warning turns red when budgets go past the money left after savings.
+- **Forgot PIN** now also erases savings targets.
+
+Transfers between two savings accounts, and between two spending accounts, do not count as savings. The admin fee of a transfer to savings is still an expense. The **Accounts** total on Home still includes your savings accounts.
+
+### Upgrade notes
+
+- **Automatic database upgrade (schema 5 → 6).** It runs once on first launch, adds a savings mark to accounts (off for every existing account) and an empty savings target table. No other data is changed.
+- **Marking an account as savings counts its past transfers.** The allowance of the current period, and the figures of earlier periods, change as soon as you mark it.
+- **Restoring an older backup leaves you with no savings accounts and no targets.** Backups made before this update have neither. They still restore.
+- **Restoring a newer backup into an older version ignores savings.** The older app does not read the Savings tab or the `is_savings` column.
+
+---
+
 ## 1.3.0 — 2026-11-30
 
 This release adds **budgets**: Home now shows how much you can still spend per day in the current salary period, and how close each category is to its limit.

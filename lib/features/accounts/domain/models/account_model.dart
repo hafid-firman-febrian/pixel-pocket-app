@@ -4,6 +4,7 @@ class AccountModel {
   final String? color;
   final double openingBalance;
   final bool isArchived;
+  final bool isSavings;
 
   const AccountModel({
     required this.id,
@@ -11,5 +12,6 @@ class AccountModel {
     this.color,
     this.openingBalance = 0,
     this.isArchived = false,
+    this.isSavings = false,
   });
 }

@@ -45,6 +45,7 @@ class AccountDao {
     required String name,
     String? color,
     required double openingBalance,
+    bool isSavings = false,
   }) async {
     final maxOrder = _db.accounts.sortOrder.max();
     final last = await (_db.selectOnly(_db.accounts)..addColumns([maxOrder]))
@@ -55,6 +56,7 @@ class AccountDao {
             color: Value(color),
             openingBalance: Value(openingBalance),
             sortOrder: Value((last.read(maxOrder) ?? -1) + 1),
+            isSavings: Value(isSavings),
           ),
         );
     return AccountModel(
@@ -62,6 +64,7 @@ class AccountDao {
       name: name,
       color: color,
       openingBalance: openingBalance,
+      isSavings: isSavings,
     );
   }
 
@@ -70,12 +73,14 @@ class AccountDao {
     required String name,
     String? color,
     required double openingBalance,
+    bool? isSavings,
   }) async {
     await (_db.update(_db.accounts)..where((a) => a.id.equals(id))).write(
       AccountsCompanion(
         name: Value(name),
         color: Value(color),
         openingBalance: Value(openingBalance),
+        isSavings: isSavings == null ? const Value.absent() : Value(isSavings),
       ),
     );
   }
@@ -176,6 +181,7 @@ class AccountDao {
         color: row.color,
         openingBalance: row.openingBalance,
         isArchived: row.isArchived,
+        isSavings: row.isSavings,
       );
 }
 

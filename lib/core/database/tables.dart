@@ -45,6 +45,7 @@ class Accounts extends Table {
   RealColumn get openingBalance => real().withDefault(const Constant(0.0))();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get isSavings => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -64,4 +65,12 @@ class Budgets extends Table {
   List<Set<Column>> get uniqueKeys => [
         {periodId, categoryId},
       ];
+}
+
+class SavingsTargets extends Table {
+  IntColumn get periodId => integer()();
+  RealColumn get amount => real()();
+
+  @override
+  Set<Column> get primaryKey => {periodId};
 }

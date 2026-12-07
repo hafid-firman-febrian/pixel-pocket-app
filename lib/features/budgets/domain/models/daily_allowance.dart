@@ -1,3 +1,5 @@
+import 'dart:math';
+
 enum AllowanceMode { current, past, upcoming, noPeriod, allPeriods }
 
 class DailyAllowance {
@@ -10,6 +12,8 @@ class DailyAllowance {
   final int totalDays;
   final int dayIndex;
   final double? perDay;
+  final double savingsTarget;
+  final double savedNet;
 
   const DailyAllowance({
     required this.mode,
@@ -21,7 +25,11 @@ class DailyAllowance {
     this.totalDays = 0,
     this.dayIndex = 0,
     this.perDay,
+    this.savingsTarget = 0,
+    this.savedNet = 0,
   });
+
+  double get savings => [savingsTarget, savedNet, 0.0].reduce(max);
 
   bool get isOver => remaining < 0;
 

@@ -16,20 +16,28 @@ class AccountRepository {
     required String name,
     String? color,
     required double openingBalance,
+    bool isSavings = false,
   }) =>
-      _dao.create(name: name, color: color, openingBalance: openingBalance);
+      _dao.create(
+        name: name,
+        color: color,
+        openingBalance: openingBalance,
+        isSavings: isSavings,
+      );
 
   Future<void> update({
     required int id,
     required String name,
     String? color,
     required double openingBalance,
+    bool? isSavings,
   }) =>
       _dao.update(
         id: id,
         name: name,
         color: color,
         openingBalance: openingBalance,
+        isSavings: isSavings,
       );
 
   Future<void> setArchived(int id, {required bool archived}) =>

@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pixel_pocket/core/database/app_database.dart';
@@ -30,8 +31,16 @@ void main() {
           BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 900000),
         );
 
+    await db.into(db.savingsTargets).insert(
+          SavingsTargetsCompanion.insert(
+            periodId: const Value(1),
+            amount: 1000000,
+          ),
+        );
+
     await db.wipeAllData();
 
+    expect(await db.select(db.savingsTargets).get(), isEmpty);
     expect(await db.select(db.budgets).get(), isEmpty);
     expect(await db.select(db.transactions).get(), isEmpty);
     expect(await db.select(db.salaryPeriods).get(), isEmpty);

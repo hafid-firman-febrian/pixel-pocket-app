@@ -182,4 +182,81 @@ void main() {
 
     expect(await paces(1), {1: BudgetPace.none});
   });
+
+  test('a period has no savings target until one is saved', () async {
+    final nov = await period('2026-11-25', '2026-12-24');
+    expect(await dao.getSavingsTarget(nov), isNull);
+
+    await dao.replaceForPeriod(nov, {1: 900000}, savingsTarget: 1000000);
+
+    expect(await dao.getSavingsTarget(nov), 1000000);
+    expect(await amounts(nov), {1: 900000});
+  });
+
+  test('saving an empty target removes it', () async {
+    final nov = await period('2026-11-25', '2026-12-24');
+    await dao.replaceForPeriod(nov, {}, savingsTarget: 1000000);
+
+    await dao.replaceForPeriod(nov, {1: 900000}, savingsTarget: 0);
+
+    expect(await dao.getSavingsTarget(nov), isNull);
+  });
+
+  test('saving budgets without a target keeps the target', () async {
+    final nov = await period('2026-11-25', '2026-12-24');
+    await dao.replaceForPeriod(nov, {}, savingsTarget: 1000000);
+
+    await dao.replaceForPeriod(nov, {1: 900000});
+
+    expect(await dao.getSavingsTarget(nov), 1000000);
+  });
+
+  test('a target belongs to its own period', () async {
+    final nov = await period('2026-11-25', '2026-12-24');
+    final dec = await period('2026-12-25', '2027-01-24');
+    await dao.replaceForPeriod(dec, {}, savingsTarget: 500000);
+
+    await dao.replaceForPeriod(nov, {}, savingsTarget: 1000000);
+
+    expect(await dao.getSavingsTarget(nov), 1000000);
+    expect(await dao.getSavingsTarget(dec), 500000);
+  });
+
+  test('the next period copies the savings target', () async {
+    final nov = await period('2026-11-25', '2026-12-24');
+    await dao.replaceForPeriod(nov, {1: 900000}, savingsTarget: 1000000);
+    final dec = await period('2026-12-25', '2027-01-24');
+
+    await dao.copyFromPreviousPeriod(dec);
+
+    expect(await dao.getSavingsTarget(dec), 1000000);
+
+    await dao.replaceForPeriod(dec, {1: 900000}, savingsTarget: 1500000);
+    expect(await dao.getSavingsTarget(dec), 1500000);
+    expect(await dao.getSavingsTarget(nov), 1000000);
+  });
+
+  test('a period copied from one without a target gets none', () async {
+    final nov = await period('2026-11-25', '2026-12-24');
+    await dao.replaceForPeriod(nov, {1: 900000});
+    final dec = await period('2026-12-25', '2027-01-24');
+
+    await dao.copyFromPreviousPeriod(dec);
+
+    expect(await dao.getSavingsTarget(dec), isNull);
+  });
+
+  test('deleteByPeriod removes the savings target of that period only',
+      () async {
+    final nov = await period('2026-11-25', '2026-12-24');
+    final dec = await period('2026-12-25', '2027-01-24');
+    await dao.replaceForPeriod(nov, {1: 900000}, savingsTarget: 1000000);
+    await dao.replaceForPeriod(dec, {}, savingsTarget: 500000);
+
+    await dao.deleteByPeriod(nov);
+
+    expect(await dao.getSavingsTarget(nov), isNull);
+    expect(await amounts(nov), isEmpty);
+    expect(await dao.getSavingsTarget(dec), 500000);
+  });
 }

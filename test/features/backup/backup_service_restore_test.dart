@@ -264,4 +264,67 @@ void main() {
     expect(budget.amount, 900000);
     expect(budget.pace, 'none');
   });
+
+  test('a backup carries savings accounts and targets', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final sheets = _RoundTripSheets();
+    BackupRepository repo(AppDatabase target) => BackupRepository(
+          auth: _unusedAuth(),
+          sheets: sheets,
+          db: target,
+          meta: BackupMetadataStore(prefs),
+        );
+    await db.into(db.salaryPeriods).insert(SalaryPeriodsCompanion.insert(
+        id: const Value(3),
+        name: 'Dec',
+        startDate: '2026-11-25',
+        endDate: '2026-12-24'));
+    await db.into(db.accounts).insert(AccountsCompanion.insert(
+        name: 'Jago', isSavings: const Value(true)));
+    await db.into(db.accounts).insert(AccountsCompanion.insert(name: 'BCA'));
+    await db.into(db.savingsTargets).insert(SavingsTargetsCompanion.insert(
+        periodId: const Value(3), amount: 1000000));
+
+    await repo(db).backup();
+
+    expect(sheets.ensured, contains('Savings'));
+    expect(backupTabs, contains('Savings'));
+    expect(
+      sheets.tabs['Metadata']!
+          .any((r) => r[0] == 'savings_targets' && r[1] == '1'),
+      isTrue,
+    );
+
+    final other = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(other.close);
+    await repo(other).restore();
+
+    final accounts = await other.select(other.accounts).get();
+    expect(
+      {for (final a in accounts) a.name: a.isSavings},
+      {'Jago': true, 'BCA': false},
+    );
+    final target = await other.select(other.savingsTargets).getSingle();
+    expect(target.periodId, 3);
+    expect(target.amount, 1000000);
+  });
+
+  test('restoring a backup without a Savings tab leaves no targets', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await db.into(db.savingsTargets).insert(SavingsTargetsCompanion.insert(
+        periodId: const Value(1), amount: 100));
+    final repo = BackupRepository(
+      auth: _unusedAuth(),
+      sheets: _AccountsSheets(),
+      db: db,
+      meta: BackupMetadataStore(prefs),
+    );
+
+    await repo.restore();
+
+    expect(await db.select(db.savingsTargets).get(), isEmpty);
+    final accounts = await db.select(db.accounts).get();
+    expect(accounts, isNotEmpty);
+    expect(accounts.every((a) => !a.isSavings), isTrue);
+  });
 }

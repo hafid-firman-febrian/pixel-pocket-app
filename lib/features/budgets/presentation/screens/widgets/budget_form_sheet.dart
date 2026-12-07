@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,21 +45,28 @@ class BudgetFormSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final categories = ref.watch(expenseCategoriesProvider);
     final budgets = ref.watch(budgetsForPeriodProvider(period.id));
-    final error = categories.error ?? budgets.error;
+    final target = ref.watch(savingsTargetProvider(period.id));
+    final error = categories.error ?? budgets.error ?? target.error;
 
     return PixelBottomSheetFrame(
       title: 'BUDGET · ${period.name.toUpperCase()}',
-      child: switch ((categories.valueOrNull, budgets.valueOrNull)) {
-        (final expense?, final current?) => _BudgetForm(
+      child: switch ((
+        categories.valueOrNull,
+        budgets.valueOrNull,
+        target.valueOrNull,
+      )) {
+        (final expense?, final current?, final savings?) => _BudgetForm(
           periodId: period.id,
           categories: expense,
           budgets: current,
+          savingsTarget: savings,
         ),
         _ when error != null => PixelErrorView(
           failure: asFailure(error),
           onRetry: () {
             ref.invalidate(categoriesProvider);
             ref.invalidate(budgetsForPeriodProvider(period.id));
+            ref.invalidate(savingsTargetProvider(period.id));
           },
           compact: true,
         ),
@@ -75,11 +84,13 @@ class _BudgetForm extends ConsumerStatefulWidget {
     required this.periodId,
     required this.categories,
     required this.budgets,
+    required this.savingsTarget,
   });
 
   final int periodId;
   final List<CategoryModel> categories;
   final List<BudgetModel> budgets;
+  final double savingsTarget;
 
   @override
   ConsumerState<_BudgetForm> createState() => _BudgetFormState();
@@ -91,6 +102,8 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
   late final Map<int, AmountEditingController> _controllers;
   late final Map<int, BudgetPace> _paces;
   late final Map<int, (double, BudgetPace)> _initialEntries;
+  late final AmountEditingController _savings;
+  late final double _initialSavings;
   bool _saving = false;
 
   @override
@@ -109,7 +122,15 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     };
     _paces = {for (final b in widget.budgets) b.categoryId: b.pace};
     _initialEntries = _entries();
+    _savings = AmountEditingController(
+      amount: widget.savingsTarget > 0 ? widget.savingsTarget : null,
+    );
+    _initialSavings = _savingsTarget;
   }
+
+  double get _savingsTarget => _savings.amount > 0 ? _savings.amount : 0;
+
+  List<Listenable> get _listenables => [..._controllers.values, _savings];
 
   Map<int, (double, BudgetPace)> _entries() => {
     for (final entry in _controllers.entries)
@@ -117,7 +138,9 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
         entry.key: (entry.value.amount, _paces[entry.key] ?? BudgetPace.none),
   };
 
-  bool get _hasChanges => !mapEquals(_entries(), _initialEntries);
+  bool get _hasChanges =>
+      !mapEquals(_entries(), _initialEntries) ||
+      _savingsTarget != _initialSavings;
 
   Future<void> _confirmDiscard() async {
     final discard = await showPixelConfirm(
@@ -136,6 +159,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     for (final controller in _controllers.values) {
       controller.dispose();
     }
+    _savings.dispose();
     super.dispose();
   }
 
@@ -150,6 +174,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
             widget.periodId,
             {for (final e in entries.entries) e.key: e.value.$1},
             paces: {for (final e in entries.entries) e.key: e.value.$2},
+            savingsTarget: _savingsTarget,
           );
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -173,6 +198,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _savingsField(),
                 for (final c in _budgeted) _field(c),
                 if (_budgeted.isNotEmpty && _unbudgeted.isNotEmpty)
                   Padding(
@@ -193,12 +219,13 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
             0,
           ),
           child: ListenableBuilder(
-            listenable: Listenable.merge(_controllers.values.toList()),
+            listenable: Listenable.merge(_listenables),
             builder: (context, _) => _TotalSummary(
               total: _controllers.values.fold(
                 0,
                 (sum, c) => c.amount > 0 ? sum + c.amount : sum,
               ),
+              savingsTarget: _savingsTarget,
             ),
           ),
         ),
@@ -215,7 +242,7 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
     );
 
     return ListenableBuilder(
-      listenable: Listenable.merge(_controllers.values.toList()),
+      listenable: Listenable.merge(_listenables),
       builder: (context, child) => PopScope(
         canPop: !_hasChanges,
         onPopInvokedWithResult: (didPop, _) {
@@ -224,6 +251,21 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
         child: child!,
       ),
       child: form,
+    );
+  }
+
+  Widget _savingsField() {
+    return Padding(
+      key: const ValueKey('savings-field'),
+      padding: const EdgeInsets.only(bottom: AppSpacing.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('SAVINGS', style: AppTextStyles.overlineLg),
+          const SizedBox(height: AppSpacing.s6),
+          PixelAmountField(controller: _savings, showClear: true),
+        ],
+      ),
     );
   }
 
@@ -269,15 +311,20 @@ class _BudgetFormState extends ConsumerState<_BudgetForm> {
 }
 
 class _TotalSummary extends ConsumerWidget {
-  const _TotalSummary({required this.total});
+  const _TotalSummary({required this.total, required this.savingsTarget});
 
   final double total;
+  final double savingsTarget;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final money = ref.watch(dailyAllowanceProvider).valueOrNull?.basis ?? 0;
+    final allowance = ref.watch(dailyAllowanceProvider).valueOrNull;
+    final money = allowance?.basis ?? 0;
+    final saved = allowance?.savedNet ?? 0;
+    final savings = [savingsTarget, saved, 0.0].reduce(max);
+    final left = money - savings - total;
     final hidden = ref.watch(balanceHiddenProvider);
-    final isOver = money > 0 && total > money;
+    final isOver = money > 0 && left < 0;
 
     String amount(double value) =>
         hidden ? 'Rp ******' : CurrencyFormatter.format(value);
@@ -302,8 +349,12 @@ class _TotalSummary extends ConsumerWidget {
           const SizedBox(height: AppSpacing.s4),
           Text(
             isOver
-                ? "Over this period's money by ${amount(total - money)}"
-                : 'of ${amount(money)} · ${amount(money - total)} unbudgeted',
+                ? "Over this period's money by ${amount(-left)}"
+                : [
+                    'of ${amount(money)}',
+                    if (savings > 0) '${amount(savings)} savings',
+                    '${amount(left)} unbudgeted',
+                  ].join(' · '),
             style: AppTextStyles.captionMd.copyWith(
               color: isOver ? AppColors.expense : AppColors.textSecondary,
             ),

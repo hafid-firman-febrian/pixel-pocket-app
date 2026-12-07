@@ -16,13 +16,34 @@ class BudgetDao {
     return rows.map(_toModel).toList();
   }
 
+  Future<double?> getSavingsTarget(int periodId) async {
+    final row = await (_db.select(
+      _db.savingsTargets,
+    )..where((s) => s.periodId.equals(periodId))).getSingleOrNull();
+    return row?.amount;
+  }
+
   Future<void> replaceForPeriod(
     int periodId,
     Map<int, double> amountsByCategory, {
     Map<int, BudgetPace> paces = const {},
+    double? savingsTarget,
   }) async {
     await _db.transaction(() async {
-      await deleteByPeriod(periodId);
+      if (savingsTarget != null) {
+        await _deleteSavingsTarget(periodId);
+        if (savingsTarget > 0) {
+          await _db
+              .into(_db.savingsTargets)
+              .insert(
+                SavingsTargetsCompanion.insert(
+                  periodId: Value(periodId),
+                  amount: savingsTarget,
+                ),
+              );
+        }
+      }
+      await _deleteBudgets(periodId);
       for (final entry in amountsByCategory.entries) {
         if (entry.value <= 0) continue;
         await _db
@@ -63,14 +84,28 @@ class BudgetDao {
         newPeriodId,
         {for (final b in source) b.categoryId: b.amount},
         paces: {for (final b in source) b.categoryId: b.pace},
+        savingsTarget: await getSavingsTarget(previous.id) ?? 0,
       );
     });
   }
 
   Future<void> deleteByPeriod(int periodId) async {
+    await _db.transaction(() async {
+      await _deleteBudgets(periodId);
+      await _deleteSavingsTarget(periodId);
+    });
+  }
+
+  Future<void> _deleteBudgets(int periodId) async {
     await (_db.delete(
       _db.budgets,
     )..where((b) => b.periodId.equals(periodId))).go();
+  }
+
+  Future<void> _deleteSavingsTarget(int periodId) async {
+    await (_db.delete(
+      _db.savingsTargets,
+    )..where((s) => s.periodId.equals(periodId))).go();
   }
 
   Future<void> deleteByCategory(int categoryId) async {
