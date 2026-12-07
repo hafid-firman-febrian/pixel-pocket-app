@@ -14,7 +14,19 @@ class BudgetService {
     int periodId,
     Map<int, double> amountsByCategory, {
     Map<int, BudgetPace> paces = const {},
-  }) => _repo.replaceForPeriod(periodId, amountsByCategory, paces: paces);
+    double? savingsTarget,
+  }) => _repo.replaceForPeriod(
+    periodId,
+    amountsByCategory,
+    paces: paces,
+    savingsTarget: savingsTarget,
+  );
+
+  Future<double?> savingsTarget(int periodId) =>
+      _repo.getSavingsTarget(periodId);
+
+  Future<double> netTransferToSavings(String startDate, String endDate) =>
+      _repo.netTransferToSavings(startDate, endDate);
 
   Future<void> copyFromPreviousPeriod(int newPeriodId) =>
       _repo.copyFromPreviousPeriod(newPeriodId);

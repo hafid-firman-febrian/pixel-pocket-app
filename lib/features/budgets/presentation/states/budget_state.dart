@@ -7,6 +7,7 @@ import 'package:pixel_pocket/features/budgets/domain/models/budget_progress.dart
 import 'package:pixel_pocket/features/budgets/domain/models/daily_allowance.dart';
 import 'package:pixel_pocket/features/categories/presentation/states/category_state.dart';
 import 'package:pixel_pocket/features/dashboard/presentation/states/dashboard_state.dart';
+import 'package:pixel_pocket/features/transactions/presentation/states/transaction_state.dart';
 
 final budgetsRevisionProvider = StateProvider<int>((ref) => 0);
 
@@ -18,16 +19,51 @@ final budgetsForPeriodProvider = FutureProvider.family<List<BudgetModel>, int>((
   return ref.watch(budgetServiceProvider).list(periodId);
 });
 
+final savingsTargetProvider = FutureProvider.family<double, int>((
+  ref,
+  periodId,
+) async {
+  ref.watch(budgetsRevisionProvider);
+  return await ref.watch(budgetServiceProvider).savingsTarget(periodId) ?? 0;
+});
+
+typedef PeriodRange = ({int id, String start, String end});
+
+final periodSavingsProvider =
+    FutureProvider.family<({double target, double saved}), PeriodRange>((
+      ref,
+      period,
+    ) async {
+      ref.watch(budgetsRevisionProvider);
+      ref.watch(transactionsRevisionProvider);
+      final service = ref.watch(budgetServiceProvider);
+      final target = await service.savingsTarget(period.id);
+      final saved = await service.netTransferToSavings(period.start, period.end);
+      return (target: target ?? 0, saved: saved);
+    });
+
 final dailyAllowanceProvider = FutureProvider<DailyAllowance>((ref) async {
   final selection = ref.watch(selectedPeriodProvider);
   final today = ref.watch(todayProvider);
   final periodFuture = ref.watch(effectivePeriodProvider.future);
   final summaryFuture = ref.watch(dashboardSummaryProvider.future);
+  final period = await periodFuture;
+  final savings = period == null
+      ? (target: 0.0, saved: 0.0)
+      : await ref.watch(
+          periodSavingsProvider((
+            id: period.id,
+            start: period.startDate,
+            end: period.endDate,
+          )).future,
+        );
   return calculateAllowance(
-    period: await periodFuture,
+    period: period,
     allPeriods: selection is AllPeriods,
     summary: await summaryFuture,
     today: today,
+    savingsTarget: savings.target,
+    savedNet: savings.saved,
   );
 });
 

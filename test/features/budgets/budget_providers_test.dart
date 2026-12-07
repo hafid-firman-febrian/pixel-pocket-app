@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:pixel_pocket/core/cache/cache_store.dart';
 import 'package:pixel_pocket/core/database/app_database.dart';
+import 'package:pixel_pocket/features/accounts/presentation/controllers/account_controller.dart';
 import 'package:pixel_pocket/features/budgets/domain/models/budget_pace.dart';
 import 'package:pixel_pocket/features/budgets/domain/models/budget_progress.dart';
 import 'package:pixel_pocket/features/budgets/domain/models/daily_allowance.dart';
@@ -250,5 +251,67 @@ void main() {
     final next = await own.read(dailyAllowanceProvider.future);
     expect(next.daysLeft, 4);
     expect(next.perDay, 250000);
+  });
+
+  group('savings', () {
+    late int bca;
+    late int jago;
+
+    setUp(() async {
+      final accounts = container.read(accountControllerProvider);
+      await accounts.create(name: 'BCA', openingBalance: 0);
+      await accounts.create(name: 'Jago', openingBalance: 0);
+      final rows = await db.select(db.accounts).get();
+      bca = rows.firstWhere((a) => a.name == 'BCA').id;
+      jago = rows.firstWhere((a) => a.name == 'Jago').id;
+    });
+
+    Future<void> transfer(int from, int to, double amount) async {
+      final ok = await container
+          .read(transactionsControllerProvider.notifier)
+          .createTransfer(
+            transactionDate: _day(0),
+            amount: amount,
+            fromAccountId: from,
+            toAccountId: to,
+          );
+      expect(ok, isTrue);
+    }
+
+    Future<void> markSavings(int id, String name) => container
+        .read(accountControllerProvider)
+        .update(id: id, name: name, openingBalance: 0, isSavings: true);
+
+    test('saving a target lowers the allowance', () async {
+      expect((await allowance()).perDay, 200000);
+
+      await container
+          .read(budgetControllerProvider)
+          .saveForPeriod(currentId, const {}, savingsTarget: 500000);
+
+      final after = await allowance();
+      expect(after.savingsTarget, 500000);
+      expect(after.perDay, 100000);
+    });
+
+    test('a transfer to a savings account lowers the allowance', () async {
+      await markSavings(jago, 'Jago');
+      expect((await allowance()).perDay, 200000);
+
+      await transfer(bca, jago, 250000);
+
+      final after = await allowance();
+      expect(after.savedNet, 250000);
+      expect(after.perDay, 150000);
+    });
+
+    test('marking an account as savings counts its transfers', () async {
+      await transfer(bca, jago, 250000);
+      expect((await allowance()).perDay, 200000);
+
+      await markSavings(jago, 'Jago');
+
+      expect((await allowance()).perDay, 150000);
+    });
   });
 }

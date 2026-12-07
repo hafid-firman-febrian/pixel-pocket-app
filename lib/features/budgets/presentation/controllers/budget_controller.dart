@@ -15,10 +15,16 @@ class BudgetController {
     int periodId,
     Map<int, double> amountsByCategory, {
     Map<int, BudgetPace> paces = const {},
+    double? savingsTarget,
   }) async {
     await _ref
         .read(budgetServiceProvider)
-        .save(periodId, amountsByCategory, paces: paces);
+        .save(
+          periodId,
+          amountsByCategory,
+          paces: paces,
+          savingsTarget: savingsTarget,
+        );
     _ref.read(budgetsRevisionProvider.notifier).state++;
     unawaited(_ref.read(autoBackupCoordinatorProvider).markDirty());
   }

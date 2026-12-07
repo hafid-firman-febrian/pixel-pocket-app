@@ -30,11 +30,15 @@ DailyAllowance _calc({
   double expense = 0,
   DateTime? today,
   bool allPeriods = false,
+  double savingsTarget = 0,
+  double savedNet = 0,
 }) => calculateAllowance(
   period: period,
   allPeriods: allPeriods,
   summary: _summary(income: income, expense: expense),
   today: today ?? DateTime(2026, 12, 16),
+  savingsTarget: savingsTarget,
+  savedNet: savedNet,
 );
 
 void main() {
@@ -209,6 +213,116 @@ void main() {
       expect(a.income, 100000);
       expect(a.spent, 40000);
       expect(a.remaining, 60000);
+      expect(a.perDay, isNull);
+    });
+  });
+
+  group('savings', () {
+    final dec = _period('2026-11-25', '2026-12-24');
+
+    test('the target is set aside from the first day', () {
+      final a = _calc(
+        period: dec,
+        income: 8500000,
+        expense: 3000000,
+        today: DateTime(2026, 12, 5),
+        savingsTarget: 1000000,
+        savedNet: 600000,
+      );
+      expect(a.daysLeft, 20);
+      expect(a.savings, 1000000);
+      expect(a.remaining, 4500000);
+      expect(a.perDay, 225000);
+    });
+
+    test('taking savings back above the target adds to what is left', () {
+      final before = _calc(
+        period: dec,
+        income: 8500000,
+        expense: 3000000,
+        savingsTarget: 1000000,
+        savedNet: 1500000,
+      );
+      final after = _calc(
+        period: dec,
+        income: 8500000,
+        expense: 3000000,
+        savingsTarget: 1000000,
+        savedNet: 1200000,
+      );
+      expect(after.remaining - before.remaining, 300000);
+    });
+
+    test('taking savings back below the target changes nothing', () {
+      final before = _calc(
+        period: dec,
+        income: 8500000,
+        savingsTarget: 1000000,
+        savedNet: 1000000,
+      );
+      final after = _calc(
+        period: dec,
+        income: 8500000,
+        savingsTarget: 1000000,
+        savedNet: 700000,
+      );
+      expect(after.remaining, before.remaining);
+      expect(after.savings, 1000000);
+    });
+
+    test('a target above the basis leaves the period short', () {
+      final a = _calc(
+        period: _period('2026-11-25', '2026-12-24', salary: 1000000),
+        savingsTarget: 1500000,
+      );
+      expect(a.remaining, -500000);
+      expect(a.isOver, isTrue);
+      expect(a.perDay, isNull);
+    });
+
+    test('an upcoming period splits the basis less the target', () {
+      final a = _calc(
+        period: _period('2027-01-01', '2027-01-30', salary: 6000000),
+        today: DateTime(2026, 12, 16),
+        savingsTarget: 1500000,
+      );
+      expect(a.mode, AllowanceMode.upcoming);
+      expect(a.perDay, 150000);
+      expect(a.totalDays, 30);
+    });
+
+    test('a finished period still shows the average expense per day', () {
+      final a = _calc(
+        period: _period('2026-10-01', '2026-10-30'),
+        income: 8000000,
+        expense: 4500000,
+        savingsTarget: 1000000,
+      );
+      expect(a.mode, AllowanceMode.past);
+      expect(a.perDay, 150000);
+      expect(a.remaining, 2500000);
+    });
+
+    test('without a target the net transfer is set aside', () {
+      final a = _calc(period: dec, income: 5000000, savedNet: 400000);
+      expect(a.savings, 400000);
+      expect(a.remaining, 4600000);
+    });
+
+    test('without a target taking savings back sets nothing aside', () {
+      final a = _calc(period: dec, income: 5000000, savedNet: -300000);
+      expect(a.savings, 0);
+      expect(a.remaining, 5000000);
+    });
+
+    test('all periods ignores savings', () {
+      final a = _calc(
+        allPeriods: true,
+        income: 5000000,
+        savingsTarget: 1000000,
+        savedNet: 400000,
+      );
+      expect(a.remaining, 5000000);
       expect(a.perDay, isNull);
     });
   });
