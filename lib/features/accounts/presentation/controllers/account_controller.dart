@@ -20,11 +20,13 @@ class AccountController {
     required String name,
     String? color,
     required double openingBalance,
+    bool isSavings = false,
   }) async {
     await _service.create(
       name: name,
       color: color,
       openingBalance: openingBalance,
+      isSavings: isSavings,
     );
     _afterChange();
   }
@@ -34,12 +36,14 @@ class AccountController {
     required String name,
     String? color,
     required double openingBalance,
+    bool? isSavings,
   }) async {
     await _service.update(
       id: id,
       name: name,
       color: color,
       openingBalance: openingBalance,
+      isSavings: isSavings,
     );
     _afterChange();
   }

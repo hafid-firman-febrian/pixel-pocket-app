@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pixel_pocket/core/error/failure.dart';
 import 'package:pixel_pocket/core/widgets/pixel_color_picker.dart';
+import 'package:pixel_pocket/features/accounts/domain/models/account_model.dart';
 import 'package:pixel_pocket/features/accounts/presentation/controllers/account_controller.dart';
 import 'package:pixel_pocket/features/accounts/presentation/screens/widgets/account_form_sheet.dart';
 
@@ -11,22 +12,41 @@ class _RecordingController extends AccountController {
 
   final Failure? error;
   final created = <(String, String?, double)>[];
+  final createdSavings = <bool>[];
+  final updated = <(int, bool?)>[];
 
   @override
   Future<void> create({
     required String name,
     String? color,
     required double openingBalance,
+    bool isSavings = false,
   }) async {
     if (error != null) throw error!;
     created.add((name, color, openingBalance));
+    createdSavings.add(isSavings);
+  }
+
+  @override
+  Future<void> update({
+    required int id,
+    required String name,
+    String? color,
+    required double openingBalance,
+    bool? isSavings,
+  }) async {
+    updated.add((id, isSavings));
   }
 }
 
 void main() {
   late _RecordingController controller;
 
-  Future<void> open(WidgetTester tester, {Failure? error}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    Failure? error,
+    AccountModel? existing,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -39,7 +59,8 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
-                onPressed: () => AccountFormSheet.show(context),
+                onPressed: () =>
+                    AccountFormSheet.show(context, existing: existing),
                 child: const Text('open'),
               ),
             ),
@@ -124,5 +145,41 @@ void main() {
       '#46915F',
     ]);
     expect(picker.palette.skip(5), pixelColorPalette);
+  });
+
+  testWidgets('a new account is not a savings account by default',
+      (tester) async {
+    await open(tester);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.enterText(find.byType(TextFormField).at(0), 'BCA');
+    await save(tester);
+    expect(controller.createdSavings, [false]);
+  });
+
+  testWidgets('turning on Savings account saves the account as savings',
+      (tester) async {
+    await open(tester);
+    await tester.enterText(find.byType(TextFormField).at(0), 'Jago');
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await save(tester);
+    expect(controller.createdSavings, [true]);
+  });
+
+  testWidgets('editing a savings account starts with the switch on',
+      (tester) async {
+    await open(
+      tester,
+      existing: const AccountModel(id: 4, name: 'Jago', isSavings: true),
+    );
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.ensureVisible(find.text('SAVE CHANGES'));
+    await tester.tap(find.text('SAVE CHANGES'));
+    await tester.pumpAndSettle();
+    expect(controller.updated, [(4, false)]);
   });
 }

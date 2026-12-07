@@ -65,6 +65,7 @@ Future<void> _pump(
           (ref) async => const DailyAllowance(mode: AllowanceMode.current),
         ),
         budgetsForPeriodProvider.overrideWith((ref, id) async => []),
+        savingsTargetProvider.overrideWith((ref, id) async => 0),
         effectivePeriodProvider.overrideWith((ref) async => period),
         transactionServiceProvider.overrideWithValue(_EmptyTransactions()),
       ],

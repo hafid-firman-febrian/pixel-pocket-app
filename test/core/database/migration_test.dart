@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pixel_pocket/core/database/app_database.dart';
@@ -41,6 +41,50 @@ const _v4BudgetsTable =
     '"period_id" INTEGER NOT NULL, "category_id" INTEGER NOT NULL, '
     '"amount" REAL NOT NULL, PRIMARY KEY ("id"), '
     'UNIQUE ("period_id", "category_id"))';
+
+const _v5BudgetsTable =
+    'CREATE TABLE "budgets" ("id" INTEGER NOT NULL, '
+    '"period_id" INTEGER NOT NULL, "category_id" INTEGER NOT NULL, '
+    '"amount" REAL NOT NULL, "pace" TEXT NOT NULL DEFAULT \'none\', '
+    'PRIMARY KEY ("id"), UNIQUE ("period_id", "category_id"))';
+
+AppDatabase _openV5() {
+  return AppDatabase.forTesting(
+    NativeDatabase.memory(
+      setup: (raw) {
+        for (final sql in _v2Schema) {
+          raw.execute(sql);
+        }
+        raw.execute(
+          'ALTER TABLE "accounts" '
+          'ADD COLUMN "sort_order" INTEGER NOT NULL DEFAULT 0',
+        );
+        raw.execute(_v5BudgetsTable);
+        raw.execute(
+          "INSERT INTO salary_periods "
+          "(id, name, start_date, end_date, salary_amount) "
+          "VALUES (4, 'Nov', '2026-11-25', '2026-12-24', 6000000)",
+        );
+        raw.execute(
+          "INSERT INTO accounts "
+          "(id, name, color, opening_balance, is_archived, sort_order) "
+          "VALUES (1, 'BCA', '#386694', 100000, 0, 2), "
+          "(2, 'Jago', NULL, 0, 0, 1)",
+        );
+        raw.execute(
+          "INSERT INTO budgets (id, period_id, category_id, amount, pace) "
+          "VALUES (1, 4, 9, 900000, 'daily')",
+        );
+        raw.execute(
+          "INSERT INTO transactions (id, transaction_date, transaction_type, "
+          "amount, account_id, to_account_id) "
+          "VALUES (7, '2026-11-26', 'transfer', 500000, 1, 2)",
+        );
+        raw.execute('PRAGMA user_version = 5');
+      },
+    ),
+  );
+}
 
 AppDatabase _openV4() {
   return AppDatabase.forTesting(
@@ -286,6 +330,58 @@ void main() {
             ..where((b) => b.periodId.equals(8)))
           .getSingle();
       expect(row.pace, 'none');
+    }
+  });
+
+  test('upgrading from v5 keeps every row and marks no account as savings',
+      () async {
+    final db = _openV5();
+    addTearDown(db.close);
+
+    final accounts = await (db.select(db.accounts)
+          ..orderBy([(a) => OrderingTerm.asc(a.id)]))
+        .get();
+    expect(accounts.map((a) => (a.name, a.sortOrder, a.isSavings)),
+        [('BCA', 2, false), ('Jago', 1, false)]);
+    final budget = await db.select(db.budgets).getSingle();
+    expect((budget.amount, budget.pace), (900000.0, 'daily'));
+    final tx = await db.select(db.transactions).getSingle();
+    expect((tx.amount, tx.accountId, tx.toAccountId), (500000.0, 1, 2));
+    expect(await db.select(db.savingsTargets).get(), isEmpty);
+  });
+
+  test('every older version ends up with savings accounts and targets',
+      () async {
+    final databases = [
+      _openV1(withCategories: true),
+      _openV2(),
+      _openV3(),
+      _openV4(),
+      _openV5(),
+    ];
+    for (final db in databases) {
+      addTearDown(db.close);
+      expect(
+        (await db.select(db.accounts).get()).every((a) => !a.isSavings),
+        isTrue,
+      );
+      final id = await db.into(db.accounts).insert(
+            AccountsCompanion.insert(
+              name: 'Tabungan',
+              isSavings: const Value(true),
+            ),
+          );
+      final row = await (db.select(db.accounts)..where((a) => a.id.equals(id)))
+          .getSingle();
+      expect(row.isSavings, isTrue);
+      expect(await db.select(db.savingsTargets).get(), isEmpty);
+      await db.into(db.savingsTargets).insert(
+            SavingsTargetsCompanion.insert(
+              periodId: const Value(4),
+              amount: 1000000,
+            ),
+          );
+      expect((await db.select(db.savingsTargets).getSingle()).amount, 1000000);
     }
   });
 }

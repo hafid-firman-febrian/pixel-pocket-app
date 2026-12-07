@@ -9,6 +9,8 @@ DailyAllowance calculateAllowance({
   required bool allPeriods,
   required TransactionSummary summary,
   required DateTime today,
+  double savingsTarget = 0,
+  double savedNet = 0,
 }) {
   final income = summary.totalIncome;
   final spent = summary.totalExpense;
@@ -28,7 +30,8 @@ DailyAllowance calculateAllowance({
   final now = _day(today);
   final totalDays = max(1, end.difference(start).inDays + 1);
   final basis = max(period.salaryAmount ?? 0, income).toDouble();
-  final remaining = basis - spent;
+  final savings = [savingsTarget, savedNet, 0.0].reduce(max);
+  final remaining = basis - savings - spent;
 
   final (mode, daysLeft, dayIndex, perDay) = switch (now) {
     _ when now.isAfter(end) => (
@@ -41,7 +44,7 @@ DailyAllowance calculateAllowance({
       AllowanceMode.upcoming,
       totalDays,
       0,
-      basis / totalDays,
+      basis - savings < 0 ? null : (basis - savings) / totalDays,
     ),
     _ => (
       AllowanceMode.current,
@@ -61,6 +64,8 @@ DailyAllowance calculateAllowance({
     totalDays: totalDays,
     dayIndex: dayIndex,
     perDay: perDay,
+    savingsTarget: savingsTarget,
+    savedNet: savedNet,
   );
 }
 

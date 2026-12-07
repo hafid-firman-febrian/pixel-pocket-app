@@ -124,7 +124,7 @@ void main() {
     final id = await db.into(db.accounts).insert(AccountsCompanion.insert(
         name: 'Dana', color: const Value('#5F8A8B'),
         openingBalance: const Value(230000), isArchived: const Value(true),
-        sortOrder: const Value(3)));
+        sortOrder: const Value(3), isSavings: const Value(true)));
     final row = await (db.select(db.accounts)..where((a) => a.id.equals(id))).getSingle();
 
     final c = accountFromRow(accountToRow(row));
@@ -134,6 +134,7 @@ void main() {
     expect(c.openingBalance.value, 230000);
     expect(c.isArchived.value, isTrue);
     expect(c.sortOrder.value, 3);
+    expect(c.isSavings.value, isTrue);
   });
 
   test('a padded account row falls back to safe defaults', () {
@@ -142,6 +143,14 @@ void main() {
     expect(c.openingBalance.value, 0);
     expect(c.isArchived.value, isFalse);
     expect(c.sortOrder.value, 0);
+    expect(c.isSavings.value, isFalse);
+  });
+
+  test('an account row from before savings accounts is not savings', () {
+    final c = accountFromRow(padRow(
+        ['1', 'Jago', '#386694', '0', 'false', '2'], accountsHeader.length));
+    expect(c.sortOrder.value, 2);
+    expect(c.isSavings.value, isFalse);
   });
 
   test('an account row from a 1.1.0 test build restores with order 0', () {
@@ -217,5 +226,19 @@ void main() {
       final c = budgetFromRow(padRow(cells, budgetsHeader.length));
       expect(c.pace.value, 'none', reason: '$cells');
     }
+  });
+
+  test('a savings target row round-trips', () async {
+    await db.into(db.savingsTargets).insert(SavingsTargetsCompanion.insert(
+        periodId: const Value(3), amount: 1000000));
+    final row = await db.select(db.savingsTargets).getSingle();
+
+    final cells = savingsTargetToRow(row);
+    expect(savingsHeader, ['period_id', 'amount']);
+    expect(cells, ['3', '1000000.0']);
+
+    final c = savingsTargetFromRow(cells);
+    expect(c.periodId.value, 3);
+    expect(c.amount.value, 1000000);
   });
 }

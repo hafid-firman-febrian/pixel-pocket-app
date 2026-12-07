@@ -10,6 +10,7 @@ const backupTabs = [
   'SalaryPeriods',
   'Accounts',
   'Budgets',
+  'Savings',
   'Metadata',
 ];
 

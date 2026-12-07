@@ -213,4 +213,81 @@ void main() {
     expect(skeleton.enabled, isTrue);
     expect(find.byType(AllowanceHeroCard), findsOneWidget);
   });
+
+  group('savings row', () {
+    DailyAllowance withSavings({double target = 0, double saved = 0}) =>
+        DailyAllowance(
+          mode: AllowanceMode.current,
+          basis: 8500000,
+          income: 8500000,
+          spent: 3000000,
+          remaining: 4500000,
+          daysLeft: 20,
+          totalDays: 30,
+          dayIndex: 11,
+          perDay: 225000,
+          savingsTarget: target,
+          savedNet: saved,
+        );
+
+    testWidgets('shows what is saved against the target', (tester) async {
+      await _pump(tester, withSavings(target: 1000000, saved: 600000));
+      await _reveal(tester);
+
+      expect(find.text('SAVINGS'), findsOneWidget);
+      const text = 'Rp 600.000 of Rp 1.000.000';
+      expect(find.text(text), findsOneWidget);
+      expect(_colorOf(tester, text), isNot(AppColors.income));
+    });
+
+    testWidgets('turns green once the target is reached', (tester) async {
+      await _pump(tester, withSavings(target: 1000000, saved: 1000000));
+      await _reveal(tester);
+
+      expect(
+        _colorOf(tester, 'Rp 1.000.000 of Rp 1.000.000'),
+        AppColors.income,
+      );
+    });
+
+    testWidgets('is hidden without a target or a transfer', (tester) async {
+      await _pump(tester, withSavings());
+
+      expect(find.text('SAVINGS'), findsNothing);
+    });
+
+    testWidgets('shows the transfer alone when there is no target', (
+      tester,
+    ) async {
+      await _pump(tester, withSavings(saved: 400000));
+      await _reveal(tester);
+
+      expect(find.text('Rp 400.000'), findsOneWidget);
+      expect(find.textContaining('400.000 of'), findsNothing);
+    });
+
+    testWidgets('is masked with the balance but per day stays', (
+      tester,
+    ) async {
+      await _pump(tester, withSavings(target: 1000000, saved: 600000));
+
+      expect(find.text('Rp ****** of Rp ******'), findsOneWidget);
+      expect(find.text('Rp 225.000 / day'), findsOneWidget);
+      expect(find.textContaining('600.000'), findsNothing);
+    });
+
+    testWidgets('is not shown for all periods', (tester) async {
+      await _pump(
+        tester,
+        const DailyAllowance(
+          mode: AllowanceMode.allPeriods,
+          remaining: 5000000,
+          savingsTarget: 1000000,
+          savedNet: 400000,
+        ),
+      );
+
+      expect(find.text('SAVINGS'), findsNothing);
+    });
+  });
 }

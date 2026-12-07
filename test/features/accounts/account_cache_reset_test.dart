@@ -66,6 +66,12 @@ class _RestoringBackupService implements BackupService {
         budgets: [
           BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 700000),
         ],
+        savingsTargets: [
+          SavingsTargetsCompanion.insert(
+            periodId: const Value(1),
+            amount: 500000,
+          ),
+        ],
         accounts: [
           AccountsCompanion.insert(
             id: const Value(1),
@@ -124,7 +130,14 @@ void main() {
     await db.into(db.budgets).insert(
           BudgetsCompanion.insert(periodId: 1, categoryId: 1, amount: 400000),
         );
+    await db.into(db.savingsTargets).insert(
+          SavingsTargetsCompanion.insert(
+            periodId: const Value(1),
+            amount: 300000,
+          ),
+        );
     container.listen(budgetsForPeriodProvider(1), (_, _) {});
+    container.listen(savingsTargetProvider(1), (_, _) {});
     container.listen(dailyAllowanceProvider, (_, _) {});
     container.listen(budgetProgressProvider, (_, _) {});
     expect(
@@ -134,6 +147,10 @@ void main() {
     expect(
       (await container.read(dailyAllowanceProvider.future)).basis,
       1000000,
+    );
+    expect(
+      (await container.read(dailyAllowanceProvider.future)).savingsTarget,
+      300000,
     );
     await db.into(db.accounts).insert(
           AccountsCompanion.insert(
@@ -200,6 +217,7 @@ void main() {
     await container.read(pinControllerProvider.notifier).resetForgottenPin();
 
     expect(await container.read(budgetsForPeriodProvider(1).future), isEmpty);
+    expect(await container.read(savingsTargetProvider(1).future), 0);
     expect(await container.read(budgetProgressProvider.future), isEmpty);
     expect(
       (await container.read(dailyAllowanceProvider.future)).mode,
@@ -226,6 +244,11 @@ void main() {
     expect(
       (await container.read(dailyAllowanceProvider.future)).basis,
       2000000,
+    );
+    expect(await container.read(savingsTargetProvider(1).future), 500000);
+    expect(
+      (await container.read(dailyAllowanceProvider.future)).savingsTarget,
+      500000,
     );
   });
 }

@@ -99,6 +99,10 @@ void main() {
                 const BudgetModel(periodId: 1, categoryId: 1, amount: 500000),
             ];
           }),
+          savingsTargetProvider.overrideWith((ref, periodId) async => 0),
+          periodSavingsProvider.overrideWith(
+            (ref, period) async => (target: 0.0, saved: 0.0),
+          ),
         ],
         child: const MaterialApp(home: DashboardScreen()),
       ),

@@ -11,8 +11,10 @@ const transactionsHeader = [
 ];
 const accountsHeader = [
   'id', 'name', 'color', 'opening_balance', 'is_archived', 'sort_order',
+  'is_savings',
 ];
 const budgetsHeader = ['id', 'period_id', 'category_id', 'amount', 'pace'];
+const savingsHeader = ['period_id', 'amount'];
 
 String _s(Object? v) => v == null ? '' : v.toString();
 String? _nullable(Object? v) {
@@ -76,7 +78,7 @@ TransactionsCompanion transactionFromRow(List<Object?> r) => TransactionsCompani
 
 List<Object?> accountToRow(Account a) => [
   _s(a.id), _s(a.name), _s(a.color), _s(a.openingBalance), _s(a.isArchived),
-  _s(a.sortOrder),
+  _s(a.sortOrder), _s(a.isSavings),
 ];
 
 AccountsCompanion accountFromRow(List<Object?> r) => AccountsCompanion(
@@ -86,6 +88,7 @@ AccountsCompanion accountFromRow(List<Object?> r) => AccountsCompanion(
   openingBalance: Value(_doubleN(r[3]) ?? 0),
   isArchived: Value(r[4].toString().toLowerCase() == 'true'),
   sortOrder: Value(_intN(r[5]) ?? 0),
+  isSavings: Value(r[6].toString().toLowerCase() == 'true'),
 );
 
 List<Object?> budgetToRow(Budget b) =>
@@ -98,6 +101,15 @@ BudgetsCompanion budgetFromRow(List<Object?> r) => BudgetsCompanion(
   amount: Value(_double(r[3])),
   pace: Value(BudgetPace.parse(_nullable(r[4])).name),
 );
+
+List<Object?> savingsTargetToRow(SavingsTarget t) =>
+    [_s(t.periodId), _s(t.amount)];
+
+SavingsTargetsCompanion savingsTargetFromRow(List<Object?> r) =>
+    SavingsTargetsCompanion(
+      periodId: Value(_int(r[0])),
+      amount: Value(_double(r[1])),
+    );
 
 class RemoteBackupSummary {
   const RemoteBackupSummary({
