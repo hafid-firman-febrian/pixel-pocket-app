@@ -80,6 +80,10 @@ class _Content extends StatelessWidget {
 
   bool get _isAllPeriods => allowance.mode == AllowanceMode.allPeriods;
 
+  bool get _showsSavings =>
+      !_isAllPeriods &&
+      (allowance.savingsTarget > 0 || allowance.savedNet > 0);
+
   bool get _isOverNow =>
       allowance.mode == AllowanceMode.current && allowance.isOver;
 
@@ -193,6 +197,49 @@ class _Content extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        if (_showsSavings) ...[
+          const SizedBox(height: AppSpacing.s8),
+          const Skeleton.keep(child: Divider(color: AppColors.border)),
+          const SizedBox(height: AppSpacing.s8),
+          _SavingsRow(allowance: allowance, hidden: hidden),
+        ],
+      ],
+    );
+  }
+}
+
+class _SavingsRow extends StatelessWidget {
+  const _SavingsRow({required this.allowance, required this.hidden});
+
+  final DailyAllowance allowance;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = allowance.savingsTarget;
+    final saved = allowance.savedNet < 0 ? 0.0 : allowance.savedNet;
+    final reached = target > 0 && saved >= target;
+    String amount(double value) =>
+        hidden ? _mask : CurrencyFormatter.format(value);
+    final text = target > 0
+        ? '${amount(saved)} of ${amount(target)}'
+        : amount(saved);
+    return Row(
+      children: [
+        Skeleton.keep(
+          child: Text('SAVINGS', style: AppTextStyles.overlineSm),
+        ),
+        const SizedBox(width: AppSpacing.s16),
+        Expanded(
+          child: Text(
+            text,
+            textAlign: TextAlign.end,
+            style: AppTextStyles.bodyNormal.copyWith(
+              color: reached ? AppColors.income : AppColors.textPrimary,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
         ),
       ],
     );

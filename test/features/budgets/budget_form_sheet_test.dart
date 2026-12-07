@@ -27,15 +27,18 @@ class _RecordingController extends BudgetController {
 
   final saved = <(int, Map<int, double>)>[];
   final savedPaces = <Map<int, BudgetPace>>[];
+  final savedTargets = <double?>[];
 
   @override
   Future<void> saveForPeriod(
     int periodId,
     Map<int, double> amountsByCategory, {
     Map<int, BudgetPace> paces = const {},
+    double? savingsTarget,
   }) async {
     saved.add((periodId, amountsByCategory));
     savedPaces.add(paces);
+    savedTargets.add(savingsTarget);
   }
 }
 
@@ -50,6 +53,8 @@ void main() {
     double basis = 6000000,
     bool hidden = false,
     double width = 400,
+    double savingsTarget = 0,
+    double savedNet = 0,
   }) async {
     tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
@@ -59,8 +64,14 @@ void main() {
         overrides: [
           balanceHiddenProvider.overrideWith((ref) => hidden),
           dailyAllowanceProvider.overrideWith(
-            (ref) async =>
-                DailyAllowance(mode: AllowanceMode.current, basis: basis),
+            (ref) async => DailyAllowance(
+              mode: AllowanceMode.current,
+              basis: basis,
+              savedNet: savedNet,
+            ),
+          ),
+          savingsTargetProvider.overrideWith(
+            (ref, periodId) async => periodId == 7 ? savingsTarget : 0,
           ),
           categoriesProvider.overrideWith(
             (ref) async => const [
@@ -500,5 +511,136 @@ void main() {
 
     expect(sheet, findsOneWidget);
     expect(find.text('250.000'), findsOneWidget);
+  });
+
+  group('savings', () {
+    Finder savingsField() => find.descendant(
+      of: find.byKey(const ValueKey('savings-field')),
+      matching: find.byType(TextFormField),
+    );
+
+    Future<void> typeSavings(WidgetTester tester, String text) async {
+      await tester.enterText(savingsField(), text);
+      await tester.pump();
+    }
+
+    testWidgets('the savings field sits above the categories', (
+      tester,
+    ) async {
+      await open(tester);
+
+      expect(find.text('SAVINGS'), findsOneWidget);
+      expect(top(tester, 'SAVINGS'), lessThan(top(tester, 'Meal')));
+    });
+
+    testWidgets('a stored target is prefilled', (tester) async {
+      await open(tester, savingsTarget: 1000000);
+
+      expect(find.text('1.000.000'), findsOneWidget);
+    });
+
+    testWidgets('saves the typed target with the budgets', (tester) async {
+      await open(tester);
+
+      await typeSavings(tester, '1000000');
+      await save(tester);
+
+      expect(controller().saved.single.$1, 7);
+      expect(controller().savedTargets.single, 1000000);
+    });
+
+    testWidgets('an emptied target is saved as none', (tester) async {
+      await open(tester, savingsTarget: 1000000);
+
+      await typeSavings(tester, '');
+      await save(tester);
+
+      expect(controller().savedTargets.single, 0);
+    });
+
+    testWidgets('changing the target asks before closing', (tester) async {
+      await open(tester);
+      await typeSavings(tester, '500000');
+
+      await close(tester);
+
+      expect(prompt, findsOneWidget);
+      expect(sheet, findsOneWidget);
+    });
+
+    testWidgets('savings come out before the budgets', (tester) async {
+      await open(tester, basis: 8500000);
+      await type(tester, 1, '2100000');
+
+      await typeSavings(tester, '1000000');
+
+      expect(find.text('Rp 3.300.000'), findsOneWidget);
+      expect(
+        find.text(
+          'of Rp 8.500.000 · Rp 1.000.000 savings · Rp 4.200.000 unbudgeted',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a transfer above the target is what is set aside', (
+      tester,
+    ) async {
+      await open(tester, basis: 8500000, savedNet: 1500000);
+
+      await typeSavings(tester, '1000000');
+
+      expect(
+        find.text(
+          'of Rp 8.500.000 · Rp 1.500.000 savings · Rp 5.800.000 unbudgeted',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('savings and budgets using all the money are not over', (
+      tester,
+    ) async {
+      await open(tester, basis: 2200000, savingsTarget: 1000000);
+
+      expect(
+        find.text('of Rp 2.200.000 · Rp 1.000.000 savings · Rp 0 unbudgeted'),
+        findsOneWidget,
+      );
+      expect(colorOf(tester, 'Rp 1.200.000'), isNot(AppColors.expense));
+    });
+
+    testWidgets('going past the money after savings warns but saves', (
+      tester,
+    ) async {
+      await open(tester, savingsTarget: 1000000);
+      await type(tester, 1, '5000000');
+
+      const warning = "Over this period's money by Rp 1.200.000";
+      expect(find.text(warning), findsOneWidget);
+      expect(colorOf(tester, warning), AppColors.expense);
+
+      await save(tester);
+
+      expect(controller().saved.single.$2[1], 5000000);
+    });
+
+    testWidgets('hidden balances mask the savings too', (tester) async {
+      await open(tester, hidden: true, savingsTarget: 1000000);
+
+      expect(
+        find.text('of Rp ****** · Rp ****** savings · Rp ****** unbudgeted'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('without period money only the total is shown', (
+      tester,
+    ) async {
+      await open(tester, basis: 0, savingsTarget: 1000000);
+
+      expect(find.textContaining('savings'), findsNothing);
+      expect(find.textContaining('unbudgeted'), findsNothing);
+    });
   });
 }
