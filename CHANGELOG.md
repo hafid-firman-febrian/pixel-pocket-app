@@ -6,7 +6,7 @@ Pixel Pocket is local-first: the on-device Drift/SQLite database is the source o
 
 ---
 
-## Unreleased
+## 1.4.0 — 2026-12-07
 
 This release adds **savings**: money you set aside each salary period no longer counts as money you can spend per day.
 
@@ -273,4 +273,4 @@ Short enough for the Play Store / App Store "What's new" field:
 
 ## Earlier releases
 
-Versions 1.0.1 through 1.0.3 were bumped on `dev` during development and were not released from `main` separately; their changes are folded into 1.0.4 above. No git tags exist yet — consider tagging `v1.0.4` when this ships so future entries have a firm boundary.
+Versions 1.0.1 through 1.0.3 were bumped on `dev` during development and were not released from `main` separately; their changes are folded into 1.0.4 above.
