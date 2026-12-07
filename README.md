@@ -11,7 +11,7 @@
 
 </div>
 
-Pixel Pocket records daily transactions across your bank accounts, e-wallets, and cash, summarises balances, breaks spending down by category and by account, and charts it over time. Every screen is computed on-device from an embedded SQLite database (Drift), so the app works **fully offline with no sign-up and no backend to run**. Google Sheets is supported purely as an *optional* backup target for moving data between devices.
+Pixel Pocket records daily transactions across your bank accounts, e-wallets, and cash, and works out how much you can still spend **per day** in the current salary period, after the savings you set aside. It tracks budgets per category, breaks spending down by category and by account, and charts it over time. Every screen is computed on-device from an embedded SQLite database (Drift), so the app works **fully offline with no sign-up and no backend to run**. Google Sheets is supported purely as an *optional* backup target for moving data between devices.
 
 ---
 
@@ -46,7 +46,7 @@ The four main tabs and the PIN lock, captured on an iPhone simulator with seeded
 
 From left to right:
 
-- **Dashboard** — period filter, balance summary, current balance per account, expenses by category, recent activity
+- **Dashboard** — period filter, daily allowance with savings progress, current balance per account, budgets per category, recent activity
 - **Transactions** — search, range filters, daily groups
 - **Chart** — income vs. expense time series (`fl_chart`), expense by account
 - **Settings** — salary periods, categories, accounts, backup, PIN reset
@@ -60,12 +60,15 @@ From left to right:
 
 | Area | Capabilities |
 |---|---|
-| **Dashboard** | Income / expense / balance summary, current balance of every account, recent transactions, spending breakdown by category |
+| **Dashboard** | Daily allowance for the selected period with income and expense totals, current balance of every account (foldable), budgets per category, recent transactions |
 | **Transactions** | Create, edit, delete, search by description or category, and filter by date range, type, category, or salary period |
 | **Accounts** | Bank accounts, e-wallets, and cash, each with an opening balance and a color. Drag to reorder; an account that still has transactions is archived instead of deleted. Each account has its own page with its balance, full history, and *Adjust balance*, which records the difference to the real balance as an adjustment |
 | **Transfers** | Move money between your own accounts (two or more needed), with an optional admin fee recorded as an expense under *Admin Fee*. Transfers and adjustments are left out of income, expense, the chart, and the category breakdown |
 | **Categories** | Manage income and expense categories — 19 defaults seeded on first launch, including *Admin Fee* |
 | **Salary Periods** | Group transactions by pay period instead of calendar month |
+| **Daily allowance** | What you can still spend per day in the current period: the period's money (the larger of its Salary Amount and recorded income) minus savings and expenses, divided by the days left. Finished periods show the average spend per day, upcoming ones the amount per day over the whole period |
+| **Budgets** | An optional limit per expense category for each salary period, shown as bars that turn red when you go over. Each budget can carry a *None*, *Weekly*, or *Daily* pace marker. A new period starts with a copy of the previous period's budgets, and the budget sheet totals them against the money not yet budgeted |
+| **Savings** | Mark accounts as savings accounts and set a savings target per period. The target is set aside from the first day; moving more than that into savings sets aside the extra, and taking money back out only raises the allowance while you are still above the target |
 | **Chart** | Income vs. expense time series — daily for week/month ranges, monthly for a full year (`fl_chart`) — plus expense by account for the selected range |
 | **Offline-first** | No network required; every summary and chart is a local Drift query |
 | **Backup & Restore** | Optional Google Sheets backup — manual *Backup Now* / *Restore*, plus debounced auto-backup. A spreadsheet that already holds data prompts before anything is overwritten |
@@ -132,7 +135,7 @@ Not every feature needs all four layers. What each one actually carries:
 
 | Feature | `data` | `domain` | `application` | `presentation` |
 |---|:---:|:---:|:---:|:---:|
-| `transactions`, `categories`, `salary_period`, `chart`, `dashboard`, `auth`, `accounts` | ✓ | ✓ | ✓ | ✓ |
+| `transactions`, `categories`, `salary_period`, `chart`, `dashboard`, `auth`, `accounts`, `budgets` | ✓ | ✓ | ✓ | ✓ |
 | `backup` | ✓ | — | ✓ | ✓ |
 | `settings` | — | — | — | ✓ |
 
@@ -163,6 +166,7 @@ lib/
 │   ├── accounts/        account balances, transfers, adjust balance, account page
 │   ├── auth/            PIN lock + Google sign-in (for backup)
 │   ├── backup/          Google Sheets backup/restore + auto-backup
+│   ├── budgets/         budgets per category, savings target, daily allowance
 │   ├── categories/
 │   ├── chart/
 │   ├── dashboard/
@@ -172,7 +176,7 @@ lib/
 └── main.dart
 ```
 
-The Drift schema (`schemaVersion` 3) holds four tables: `Categories`, `SalaryPeriods`, `Transactions`, and `Accounts`. Version 2 added `Accounts` and the account, transfer-destination, and linked-fee columns on `Transactions`; version 3 added the accounts' sort order. Older databases are upgraded automatically on first launch ([app_database.dart](lib/core/database/app_database.dart)).
+The Drift schema (`schemaVersion` 6) holds six tables: `Categories`, `SalaryPeriods`, `Transactions`, `Accounts`, `Budgets`, and `SavingsTargets`. Version 2 added `Accounts` and the account, transfer-destination, and linked-fee columns on `Transactions`; version 3 added the accounts' sort order; version 4 added `Budgets`; version 5 added each budget's pace; version 6 added the savings mark on accounts and `SavingsTargets`. Older databases are upgraded automatically on first launch ([app_database.dart](lib/core/database/app_database.dart)).
 
 A transaction is one of four types: `income`, `expense`, `transfer` (source and destination account), or `adjustment` (a signed amount from *Adjust balance*). Summaries, the chart, and the category breakdown count only `income` and `expense`. A transfer's admin fee is a separate `expense` row linked to its transfer, created, updated, and deleted together with it.
 
@@ -211,7 +215,7 @@ dart run flutter_native_splash:create
 
 - **Source of truth** — the on-device Drift database. Fully usable offline, no sign-up needed.
 - **First run** — launch, set a PIN, start recording. Categories are pre-seeded. Adding accounts in *Settings → Accounts* is optional; once one exists, every new income or expense is recorded against an account.
-- **Backup** — *Settings → Connect Google Sheets*, then **Backup Now**. The spreadsheet gets one tab per table (`Transactions`, `Categories`, `SalaryPeriods`, `Accounts`) plus `Metadata`. Enable **Auto-backup** to back up after changes; it is debounced and best-effort, and never blocks a save.
+- **Backup** — *Settings → Connect Google Sheets*, then **Backup Now**. The spreadsheet gets one tab per table (`Transactions`, `Categories`, `SalaryPeriods`, `Accounts`, `Budgets`, `Savings`) plus `Metadata`. Backups made before budgets or savings existed still restore, without them. Enable **Auto-backup** to back up after changes; it is debounced and best-effort, and never blocks a save.
 - **Restore** — install on the new device and connect the same Google account. If the spreadsheet already holds data, the app asks whether to **Restore** it or **Keep Local**, and *holds auto-backup* until you answer — otherwise a debounced auto-backup could overwrite the spreadsheet with the empty local database before you ever reached Settings. Restoring replaces local data with the spreadsheet contents. Dismissing the prompt keeps the hold in place and leaves a banner in Settings.
 
 > **Backup is a copy, not real-time sync.** Offline changes are lost on a device switch only if they were never backed up. The Settings screen surfaces the last backup time so you can tell.
@@ -246,7 +250,7 @@ Google login is **not** required to use the app — the PIN is the app lock. It 
 
 ### Forgot PIN
 
-With no backend and no server-side identity, there is no way to prove ownership of a device without weakening the lock itself. The only recovery that does not is a full local wipe, so that is what [`ForgotPinScreen`](lib/features/auth/presentation/screens/forgot_pin_screen.dart) does: it erases every transaction, account, category, and salary period, reseeds the 19 defaults, clears the PIN, and disconnects Google Sheets backup (best-effort) so auto-backup cannot push the emptied database to the cloud.
+With no backend and no server-side identity, there is no way to prove ownership of a device without weakening the lock itself. The only recovery that does not is a full local wipe, so that is what [`ForgotPinScreen`](lib/features/auth/presentation/screens/forgot_pin_screen.dart) does: it erases every transaction, account, category, salary period, budget, and savings target, reseeds the 19 defaults, clears the PIN, and disconnects Google Sheets backup (best-effort) so auto-backup cannot push the emptied database to the cloud.
 
 The entry point is deliberately awkward — a *Forgot PIN?* link that appears only during the 30-second lockout after six wrong attempts, leading to a full screen that requires typing `DELETE`. Recovering the data afterwards means a manual **Restore** from a backup taken *before* the wipe; there is no other path.
 
@@ -272,14 +276,14 @@ flutter test --coverage   # writes coverage/lcov.info
 flutter analyze           # lint
 ```
 
-51 test files run entirely against an in-memory Drift database and mocked `SharedPreferences`, so no device, network, or Google account is needed:
+68 test files run entirely against an in-memory Drift database and mocked `SharedPreferences`, so no device, network, or Google account is needed:
 
 | Scope | Covered |
 |---|---|
-| DAOs | Transactions, categories, salary periods, accounts, chart, summary, plus range-filter behaviour |
-| Services & controllers | PIN hashing and verification, forgot-PIN reset orchestration, account balances and history, account brand colors, dashboard aggregation, chart and transaction services, daily totals, auth and PIN controllers, refreshing every tab after a transaction changes |
+| DAOs | Transactions, categories, salary periods, accounts, budgets, savings transfers, chart, summary, plus range-filter behaviour |
+| Services & controllers | PIN hashing and verification, forgot-PIN reset orchestration, account balances and history, account brand colors, the daily allowance and savings calculation, budget progress and pace, dashboard aggregation, chart and transaction services, daily totals, auth and PIN controllers, refreshing every tab after a transaction changes |
 | Backup | Serialization, restore, full-database replace, disconnect, auto-backup coordinator, metadata store, the restore-decision guard, and the Settings backup card |
-| Widgets | Transaction form and list rows, the Home accounts card, the account form and *Adjust balance* sheets, PIN screens, and the shared pixel components (bottom nav, bottom sheet, button, color picker, `PixelErrorView`) |
+| Widgets | Transaction form and list rows, the Home accounts card and budget card, the hero card, the budget and account form sheets, *Adjust balance*, PIN screens, and the shared pixel components (bottom nav, bottom sheet, button, color picker, `PixelErrorView`) |
 | Core | Database setup, schema migrations, full wipe, cache store, `Failure` mapping, router gating, the add button's initial date |
 
 ---

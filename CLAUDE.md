@@ -267,6 +267,28 @@ class BudgetModel {
 }
 ```
 
+### DailyAllowance (hero card Home — sisa per hari)
+```dart
+class DailyAllowance {
+  final AllowanceMode mode;      // current | past | upcoming | noPeriod | allPeriods
+  final double basis;            // max(salaryAmount, income periode)
+  final double income;
+  final double spent;            // expense periode
+  final double remaining;        // basis − savings − spent
+  final int daysLeft;            // hari ini sampai akhir periode, termasuk keduanya
+  final int totalDays;
+  final int dayIndex;
+  final double? perDay;          // null bila remaining minus, atau mode tanpa angka per hari
+  final double savingsTarget;    // target tabungan periode (0 = tidak ada)
+  final double savedNet;         // transfer bersih ke rekening tabungan dalam periode
+
+  double get savings => max(savingsTarget, savedNet, 0);
+  bool get isOver => remaining < 0;
+}
+// Target tabungan disimpan per periode (tabel SavingsTargets, satu baris per periode) dan disalin
+// ke periode baru bersama budget; di domain hanya berupa double, tidak ada model sendiri.
+```
+
 ### TransactionSummary (dashboard)
 ```dart
 class TransactionSummary {
@@ -468,5 +490,7 @@ AppColors.fromHex(category.color); // null/invalid → fallback ke AppColors.oth
 | `accountId` | `int?` | Cocok bila rekening asal **atau** tujuan = id ini |
 
 `transactionType` punya 4 nilai: `income`, `expense`, `transfer` (`account_id` = asal, `to_account_id` = tujuan), dan `adjustment` (amount bertanda, dari Adjust balance). Summary, chart, dan breakdown kategori hanya menghitung `income`/`expense`. Biaya admin transfer = baris `expense` kategori Admin Fee dengan `linked_transaction_id` ke transfernya; dibuat, diubah, dan dihapus bersama transfer di `TransactionDao`.
+
+**Tabungan.** Summary tetap tidak menghitung transfer; sisa per hari menghitungnya lewat `SavingsDao.netTransferToSavings(start, end)`: transfer dari rekening non-tabungan ke rekening tabungan dikurangi arah sebaliknya, dalam rentang tanggal periode. Transfer antar dua rekening tabungan atau antar dua rekening biasa tidak dihitung, dan penanda `accounts.is_savings` dibaca saat query berjalan (menandai rekening belakangan ikut mengubah periode lama). `allowance_calculator.dart` mengurangkan `max(target, transfer bersih, 0)` dari basis sebelum dibagi sisa hari, jadi target berperan sebagai lantai: mengambil tabungan hanya menambah sisa selama transfer bersih masih di atas target.
 
 Catatan: kalau `salaryPeriodId` tidak match periode manapun, `TransactionDao`/`SummaryDao` fallback ke *unfiltered*, sedangkan `ChartDao` fallback ke bulan berjalan — perilaku ini masih divergen antar DAO, belum disamakan.
