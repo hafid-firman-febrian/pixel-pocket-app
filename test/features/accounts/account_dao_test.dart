@@ -58,6 +58,38 @@ void main() {
     expect(await dao.getAll(), isEmpty);
   });
 
+  test('a new account is not a savings account unless marked', () async {
+    final bca = await dao.create(name: 'BCA', openingBalance: 0);
+    final jago = await dao.create(
+      name: 'Jago',
+      openingBalance: 0,
+      isSavings: true,
+    );
+    expect(bca.isSavings, isFalse);
+    expect(jago.isSavings, isTrue);
+    expect((await dao.getById(bca.id))!.isSavings, isFalse);
+    expect((await dao.getById(jago.id))!.isSavings, isTrue);
+  });
+
+  test('update changes the savings mark only when it is given', () async {
+    final jago = await dao.create(
+      name: 'Jago',
+      openingBalance: 0,
+      isSavings: true,
+    );
+
+    await dao.update(id: jago.id, name: 'Jago Saku', openingBalance: 0);
+    expect((await dao.getById(jago.id))!.isSavings, isTrue);
+
+    await dao.update(
+      id: jago.id,
+      name: 'Jago Saku',
+      openingBalance: 0,
+      isSavings: false,
+    );
+    expect((await dao.getById(jago.id))!.isSavings, isFalse);
+  });
+
   test('getAll keeps creation order', () async {
     await dao.create(name: 'BCA', openingBalance: 0);
     await dao.create(name: 'Dana', openingBalance: 0);

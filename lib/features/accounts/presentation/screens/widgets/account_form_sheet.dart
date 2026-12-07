@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pixel_pocket/core/error/failure.dart';
+import 'package:pixel_pocket/core/theme/app_color.dart';
 import 'package:pixel_pocket/core/theme/app_spacing.dart';
+import 'package:pixel_pocket/core/theme/app_text_style.dart';
 import 'package:pixel_pocket/core/utils/amount_editing_controller.dart';
 import 'package:pixel_pocket/core/widgets/pixel_amount_field.dart';
 import 'package:pixel_pocket/core/widgets/pixel_bottom_sheet.dart';
@@ -40,6 +42,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
 
   late String _color;
   late bool _colorPicked;
+  late bool _isSavings;
   bool _saving = false;
 
   @override
@@ -49,6 +52,7 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
     _nameController.text = existing?.name ?? '';
     _color = existing?.color ?? pixelColorPalette.first;
     _colorPicked = existing != null;
+    _isSavings = existing?.isSavings ?? false;
     _openingController = AmountEditingController(
       amount: existing?.openingBalance ?? 0,
     );
@@ -81,12 +85,14 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
           name: name,
           color: _color,
           openingBalance: opening,
+          isSavings: _isSavings,
         );
       } else {
         await controller.create(
           name: name,
           color: _color,
           openingBalance: opening,
+          isSavings: _isSavings,
         );
       }
       if (!mounted) return;
@@ -134,6 +140,25 @@ class _AccountFormSheetState extends ConsumerState<AccountFormSheet> {
                   _color = hex;
                   _colorPicked = true;
                 }),
+              ),
+              const SizedBox(height: AppSpacing.section),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Savings account',
+                      style: AppTextStyles.bodyNormal,
+                    ),
+                  ),
+                  Switch(
+                    value: _isSavings,
+                    onChanged: (value) => setState(() => _isSavings = value),
+                    activeThumbColor: AppColors.primary,
+                    activeTrackColor: AppColors.primary.withValues(alpha: 0.35),
+                    inactiveThumbColor: AppColors.textMuted,
+                    inactiveTrackColor: AppColors.surfaceVariant,
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.s24),
               PixelButton(
