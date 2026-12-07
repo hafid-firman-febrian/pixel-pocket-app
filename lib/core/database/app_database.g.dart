@@ -1395,6 +1395,21 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _isSavingsMeta = const VerificationMeta(
+    'isSavings',
+  );
+  @override
+  late final GeneratedColumn<bool> isSavings = GeneratedColumn<bool>(
+    'is_savings',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_savings" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1403,6 +1418,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     openingBalance,
     isArchived,
     sortOrder,
+    isSavings,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1454,6 +1470,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('is_savings')) {
+      context.handle(
+        _isSavingsMeta,
+        isSavings.isAcceptableOrUnknown(data['is_savings']!, _isSavingsMeta),
+      );
+    }
     return context;
   }
 
@@ -1487,6 +1509,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      isSavings: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_savings'],
+      )!,
     );
   }
 
@@ -1503,6 +1529,7 @@ class Account extends DataClass implements Insertable<Account> {
   final double openingBalance;
   final bool isArchived;
   final int sortOrder;
+  final bool isSavings;
   const Account({
     required this.id,
     required this.name,
@@ -1510,6 +1537,7 @@ class Account extends DataClass implements Insertable<Account> {
     required this.openingBalance,
     required this.isArchived,
     required this.sortOrder,
+    required this.isSavings,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1522,6 +1550,7 @@ class Account extends DataClass implements Insertable<Account> {
     map['opening_balance'] = Variable<double>(openingBalance);
     map['is_archived'] = Variable<bool>(isArchived);
     map['sort_order'] = Variable<int>(sortOrder);
+    map['is_savings'] = Variable<bool>(isSavings);
     return map;
   }
 
@@ -1535,6 +1564,7 @@ class Account extends DataClass implements Insertable<Account> {
       openingBalance: Value(openingBalance),
       isArchived: Value(isArchived),
       sortOrder: Value(sortOrder),
+      isSavings: Value(isSavings),
     );
   }
 
@@ -1550,6 +1580,7 @@ class Account extends DataClass implements Insertable<Account> {
       openingBalance: serializer.fromJson<double>(json['openingBalance']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      isSavings: serializer.fromJson<bool>(json['isSavings']),
     );
   }
   @override
@@ -1562,6 +1593,7 @@ class Account extends DataClass implements Insertable<Account> {
       'openingBalance': serializer.toJson<double>(openingBalance),
       'isArchived': serializer.toJson<bool>(isArchived),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'isSavings': serializer.toJson<bool>(isSavings),
     };
   }
 
@@ -1572,6 +1604,7 @@ class Account extends DataClass implements Insertable<Account> {
     double? openingBalance,
     bool? isArchived,
     int? sortOrder,
+    bool? isSavings,
   }) => Account(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1579,6 +1612,7 @@ class Account extends DataClass implements Insertable<Account> {
     openingBalance: openingBalance ?? this.openingBalance,
     isArchived: isArchived ?? this.isArchived,
     sortOrder: sortOrder ?? this.sortOrder,
+    isSavings: isSavings ?? this.isSavings,
   );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -1592,6 +1626,7 @@ class Account extends DataClass implements Insertable<Account> {
           ? data.isArchived.value
           : this.isArchived,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      isSavings: data.isSavings.present ? data.isSavings.value : this.isSavings,
     );
   }
 
@@ -1603,14 +1638,22 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('color: $color, ')
           ..write('openingBalance: $openingBalance, ')
           ..write('isArchived: $isArchived, ')
-          ..write('sortOrder: $sortOrder')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('isSavings: $isSavings')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, color, openingBalance, isArchived, sortOrder);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    color,
+    openingBalance,
+    isArchived,
+    sortOrder,
+    isSavings,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1620,7 +1663,8 @@ class Account extends DataClass implements Insertable<Account> {
           other.color == this.color &&
           other.openingBalance == this.openingBalance &&
           other.isArchived == this.isArchived &&
-          other.sortOrder == this.sortOrder);
+          other.sortOrder == this.sortOrder &&
+          other.isSavings == this.isSavings);
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -1630,6 +1674,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<double> openingBalance;
   final Value<bool> isArchived;
   final Value<int> sortOrder;
+  final Value<bool> isSavings;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -1637,6 +1682,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.openingBalance = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.isSavings = const Value.absent(),
   });
   AccountsCompanion.insert({
     this.id = const Value.absent(),
@@ -1645,6 +1691,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.openingBalance = const Value.absent(),
     this.isArchived = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.isSavings = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Account> custom({
     Expression<int>? id,
@@ -1653,6 +1700,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<double>? openingBalance,
     Expression<bool>? isArchived,
     Expression<int>? sortOrder,
+    Expression<bool>? isSavings,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1661,6 +1709,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (openingBalance != null) 'opening_balance': openingBalance,
       if (isArchived != null) 'is_archived': isArchived,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (isSavings != null) 'is_savings': isSavings,
     });
   }
 
@@ -1671,6 +1720,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<double>? openingBalance,
     Value<bool>? isArchived,
     Value<int>? sortOrder,
+    Value<bool>? isSavings,
   }) {
     return AccountsCompanion(
       id: id ?? this.id,
@@ -1679,6 +1729,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       openingBalance: openingBalance ?? this.openingBalance,
       isArchived: isArchived ?? this.isArchived,
       sortOrder: sortOrder ?? this.sortOrder,
+      isSavings: isSavings ?? this.isSavings,
     );
   }
 
@@ -1703,6 +1754,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (isSavings.present) {
+      map['is_savings'] = Variable<bool>(isSavings.value);
+    }
     return map;
   }
 
@@ -1714,7 +1768,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('color: $color, ')
           ..write('openingBalance: $openingBalance, ')
           ..write('isArchived: $isArchived, ')
-          ..write('sortOrder: $sortOrder')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('isSavings: $isSavings')
           ..write(')'))
         .toString();
   }
@@ -2067,6 +2122,207 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
   }
 }
 
+class $SavingsTargetsTable extends SavingsTargets
+    with TableInfo<$SavingsTargetsTable, SavingsTarget> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavingsTargetsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _periodIdMeta = const VerificationMeta(
+    'periodId',
+  );
+  @override
+  late final GeneratedColumn<int> periodId = GeneratedColumn<int>(
+    'period_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [periodId, amount];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'savings_targets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavingsTarget> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('period_id')) {
+      context.handle(
+        _periodIdMeta,
+        periodId.isAcceptableOrUnknown(data['period_id']!, _periodIdMeta),
+      );
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {periodId};
+  @override
+  SavingsTarget map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavingsTarget(
+      periodId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}period_id'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}amount'],
+      )!,
+    );
+  }
+
+  @override
+  $SavingsTargetsTable createAlias(String alias) {
+    return $SavingsTargetsTable(attachedDatabase, alias);
+  }
+}
+
+class SavingsTarget extends DataClass implements Insertable<SavingsTarget> {
+  final int periodId;
+  final double amount;
+  const SavingsTarget({required this.periodId, required this.amount});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['period_id'] = Variable<int>(periodId);
+    map['amount'] = Variable<double>(amount);
+    return map;
+  }
+
+  SavingsTargetsCompanion toCompanion(bool nullToAbsent) {
+    return SavingsTargetsCompanion(
+      periodId: Value(periodId),
+      amount: Value(amount),
+    );
+  }
+
+  factory SavingsTarget.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavingsTarget(
+      periodId: serializer.fromJson<int>(json['periodId']),
+      amount: serializer.fromJson<double>(json['amount']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'periodId': serializer.toJson<int>(periodId),
+      'amount': serializer.toJson<double>(amount),
+    };
+  }
+
+  SavingsTarget copyWith({int? periodId, double? amount}) => SavingsTarget(
+    periodId: periodId ?? this.periodId,
+    amount: amount ?? this.amount,
+  );
+  SavingsTarget copyWithCompanion(SavingsTargetsCompanion data) {
+    return SavingsTarget(
+      periodId: data.periodId.present ? data.periodId.value : this.periodId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavingsTarget(')
+          ..write('periodId: $periodId, ')
+          ..write('amount: $amount')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(periodId, amount);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavingsTarget &&
+          other.periodId == this.periodId &&
+          other.amount == this.amount);
+}
+
+class SavingsTargetsCompanion extends UpdateCompanion<SavingsTarget> {
+  final Value<int> periodId;
+  final Value<double> amount;
+  const SavingsTargetsCompanion({
+    this.periodId = const Value.absent(),
+    this.amount = const Value.absent(),
+  });
+  SavingsTargetsCompanion.insert({
+    this.periodId = const Value.absent(),
+    required double amount,
+  }) : amount = Value(amount);
+  static Insertable<SavingsTarget> custom({
+    Expression<int>? periodId,
+    Expression<double>? amount,
+  }) {
+    return RawValuesInsertable({
+      if (periodId != null) 'period_id': periodId,
+      if (amount != null) 'amount': amount,
+    });
+  }
+
+  SavingsTargetsCompanion copyWith({
+    Value<int>? periodId,
+    Value<double>? amount,
+  }) {
+    return SavingsTargetsCompanion(
+      periodId: periodId ?? this.periodId,
+      amount: amount ?? this.amount,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (periodId.present) {
+      map['period_id'] = Variable<int>(periodId.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavingsTargetsCompanion(')
+          ..write('periodId: $periodId, ')
+          ..write('amount: $amount')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2075,6 +2331,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TransactionsTable transactions = $TransactionsTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
   late final $BudgetsTable budgets = $BudgetsTable(this);
+  late final $SavingsTargetsTable savingsTargets = $SavingsTargetsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2085,6 +2342,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     transactions,
     accounts,
     budgets,
+    savingsTargets,
   ];
 }
 
@@ -2781,6 +3039,7 @@ typedef $$AccountsTableCreateCompanionBuilder =
       Value<double> openingBalance,
       Value<bool> isArchived,
       Value<int> sortOrder,
+      Value<bool> isSavings,
     });
 typedef $$AccountsTableUpdateCompanionBuilder =
     AccountsCompanion Function({
@@ -2790,6 +3049,7 @@ typedef $$AccountsTableUpdateCompanionBuilder =
       Value<double> openingBalance,
       Value<bool> isArchived,
       Value<int> sortOrder,
+      Value<bool> isSavings,
     });
 
 class $$AccountsTableFilterComposer
@@ -2828,6 +3088,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSavings => $composableBuilder(
+    column: $table.isSavings,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2870,6 +3135,11 @@ class $$AccountsTableOrderingComposer
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isSavings => $composableBuilder(
+    column: $table.isSavings,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AccountsTableAnnotationComposer
@@ -2902,6 +3172,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<bool> get isSavings =>
+      $composableBuilder(column: $table.isSavings, builder: (column) => column);
 }
 
 class $$AccountsTableTableManager
@@ -2938,6 +3211,7 @@ class $$AccountsTableTableManager
                 Value<double> openingBalance = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<bool> isSavings = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
                 name: name,
@@ -2945,6 +3219,7 @@ class $$AccountsTableTableManager
                 openingBalance: openingBalance,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
+                isSavings: isSavings,
               ),
           createCompanionCallback:
               ({
@@ -2954,6 +3229,7 @@ class $$AccountsTableTableManager
                 Value<double> openingBalance = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<bool> isSavings = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
                 name: name,
@@ -2961,6 +3237,7 @@ class $$AccountsTableTableManager
                 openingBalance: openingBalance,
                 isArchived: isArchived,
                 sortOrder: sortOrder,
+                isSavings: isSavings,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -3174,6 +3451,142 @@ typedef $$BudgetsTableProcessedTableManager =
       Budget,
       PrefetchHooks Function()
     >;
+typedef $$SavingsTargetsTableCreateCompanionBuilder =
+    SavingsTargetsCompanion Function({
+      Value<int> periodId,
+      required double amount,
+    });
+typedef $$SavingsTargetsTableUpdateCompanionBuilder =
+    SavingsTargetsCompanion Function({
+      Value<int> periodId,
+      Value<double> amount,
+    });
+
+class $$SavingsTargetsTableFilterComposer
+    extends Composer<_$AppDatabase, $SavingsTargetsTable> {
+  $$SavingsTargetsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get periodId => $composableBuilder(
+    column: $table.periodId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SavingsTargetsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavingsTargetsTable> {
+  $$SavingsTargetsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get periodId => $composableBuilder(
+    column: $table.periodId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SavingsTargetsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavingsTargetsTable> {
+  $$SavingsTargetsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get periodId =>
+      $composableBuilder(column: $table.periodId, builder: (column) => column);
+
+  GeneratedColumn<double> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+}
+
+class $$SavingsTargetsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SavingsTargetsTable,
+          SavingsTarget,
+          $$SavingsTargetsTableFilterComposer,
+          $$SavingsTargetsTableOrderingComposer,
+          $$SavingsTargetsTableAnnotationComposer,
+          $$SavingsTargetsTableCreateCompanionBuilder,
+          $$SavingsTargetsTableUpdateCompanionBuilder,
+          (
+            SavingsTarget,
+            BaseReferences<_$AppDatabase, $SavingsTargetsTable, SavingsTarget>,
+          ),
+          SavingsTarget,
+          PrefetchHooks Function()
+        > {
+  $$SavingsTargetsTableTableManager(
+    _$AppDatabase db,
+    $SavingsTargetsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavingsTargetsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavingsTargetsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavingsTargetsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> periodId = const Value.absent(),
+                Value<double> amount = const Value.absent(),
+              }) => SavingsTargetsCompanion(periodId: periodId, amount: amount),
+          createCompanionCallback:
+              ({
+                Value<int> periodId = const Value.absent(),
+                required double amount,
+              }) => SavingsTargetsCompanion.insert(
+                periodId: periodId,
+                amount: amount,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SavingsTargetsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SavingsTargetsTable,
+      SavingsTarget,
+      $$SavingsTargetsTableFilterComposer,
+      $$SavingsTargetsTableOrderingComposer,
+      $$SavingsTargetsTableAnnotationComposer,
+      $$SavingsTargetsTableCreateCompanionBuilder,
+      $$SavingsTargetsTableUpdateCompanionBuilder,
+      (
+        SavingsTarget,
+        BaseReferences<_$AppDatabase, $SavingsTargetsTable, SavingsTarget>,
+      ),
+      SavingsTarget,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3188,4 +3601,6 @@ class $AppDatabaseManager {
       $$AccountsTableTableManager(_db, _db.accounts);
   $$BudgetsTableTableManager get budgets =>
       $$BudgetsTableTableManager(_db, _db.budgets);
+  $$SavingsTargetsTableTableManager get savingsTargets =>
+      $$SavingsTargetsTableTableManager(_db, _db.savingsTargets);
 }

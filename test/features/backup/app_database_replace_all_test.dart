@@ -139,4 +139,46 @@ void main() {
 
     expect(await db.select(db.budgets).get(), isEmpty);
   });
+
+  test('replaceAll also wipes and rewrites savings targets', () async {
+    await db.into(db.savingsTargets).insert(
+          SavingsTargetsCompanion.insert(
+            periodId: const Value(1),
+            amount: 100,
+          ),
+        );
+
+    await db.replaceAll(
+      categories: const [],
+      salaryPeriods: const [],
+      transactions: const [],
+      savingsTargets: [
+        SavingsTargetsCompanion.insert(
+          periodId: const Value(3),
+          amount: 1000000,
+        ),
+      ],
+    );
+
+    final target = await db.select(db.savingsTargets).getSingle();
+    expect(target.periodId, 3);
+    expect(target.amount, 1000000);
+  });
+
+  test('replaceAll without savings targets leaves none behind', () async {
+    await db.into(db.savingsTargets).insert(
+          SavingsTargetsCompanion.insert(
+            periodId: const Value(1),
+            amount: 100,
+          ),
+        );
+
+    await db.replaceAll(
+      categories: const [],
+      salaryPeriods: const [],
+      transactions: const [],
+    );
+
+    expect(await db.select(db.savingsTargets).get(), isEmpty);
+  });
 }

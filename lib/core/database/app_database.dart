@@ -12,7 +12,14 @@ import 'tables.dart';
 part 'app_database.g.dart';
 
 @DriftDatabase(
-  tables: [Categories, SalaryPeriods, Transactions, Accounts, Budgets],
+  tables: [
+    Categories,
+    SalaryPeriods,
+    Transactions,
+    Accounts,
+    Budgets,
+    SavingsTargets,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -20,7 +27,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -45,6 +52,12 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from == 4) {
             await m.addColumn(budgets, budgets.pace);
+          }
+          if (from >= 2 && from < 6) {
+            await m.addColumn(accounts, accounts.isSavings);
+          }
+          if (from < 6) {
+            await m.createTable(savingsTargets);
           }
         },
       );
@@ -96,8 +109,10 @@ class AppDatabase extends _$AppDatabase {
     required List<TransactionsCompanion> transactions,
     List<AccountsCompanion> accounts = const [],
     List<BudgetsCompanion> budgets = const [],
+    List<SavingsTargetsCompanion> savingsTargets = const [],
   }) async {
     await transaction(() async {
+      await delete(this.savingsTargets).go();
       await delete(this.budgets).go();
       await delete(this.transactions).go();
       await delete(this.accounts).go();
@@ -129,12 +144,18 @@ class AppDatabase extends _$AppDatabase {
           budgets,
           mode: InsertMode.insertOrReplace,
         );
+        b.insertAll(
+          this.savingsTargets,
+          savingsTargets,
+          mode: InsertMode.insertOrReplace,
+        );
       });
     });
   }
 
   Future<void> wipeAllData() async {
     await transaction(() async {
+      await delete(savingsTargets).go();
       await delete(budgets).go();
       await delete(transactions).go();
       await delete(accounts).go();

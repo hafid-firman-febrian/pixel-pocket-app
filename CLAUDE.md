@@ -78,8 +78,8 @@ lib/
 │   ├── cache/
 │   │   └── cache_store.dart        ← wrapper shared_preferences (metadata lokal, bukan cache API)
 │   ├── database/
-│   │   ├── app_database.dart       ← Drift database + DAO registrations (schemaVersion 5: v1→v2 rekening, v2→v3 urutan rekening, v3→v4 budgets, v4→v5 pace budget)
-│   │   ├── tables.dart             ← definisi tabel: Categories, SalaryPeriods, Transactions, Accounts, Budgets
+│   │   ├── app_database.dart       ← Drift database + DAO registrations (schemaVersion 6: v1→v2 rekening, v2→v3 urutan rekening, v3→v4 budgets, v4→v5 pace budget, v5→v6 rekening tabungan + target tabungan)
+│   │   ├── tables.dart             ← definisi tabel: Categories, SalaryPeriods, Transactions, Accounts, Budgets, SavingsTargets
 │   │   └── default_categories.dart ← seed 19 kategori default (termasuk Admin Fee)
 │   ├── error/
 │   │   └── failure.dart
@@ -104,7 +104,7 @@ lib/
 │   ├── accounts/       ← rekening: saldo, transfer, adjust balance
 │   ├── auth/           ← PIN lock (local app lock) + Google sign-in (untuk backup)
 │   ├── backup/         ← Google Sheets backup/restore + auto-backup
-│   ├── budgets/        ← budget per kategori per periode gaji + sisa per hari
+│   ├── budgets/        ← budget per kategori per periode gaji, target tabungan, sisa per hari
 │   ├── categories/
 │   ├── chart/
 │   ├── dashboard/
@@ -185,6 +185,7 @@ class AccountModel {
   final String? color;          // hex '#RRGGBB'
   final double openingBalance;  // saldo saat rekening dibuat
   final bool isArchived;        // diarsipkan bila dihapus tapi masih punya transaksi
+  final bool isSavings;         // rekening tabungan; transfer ke/dari sini dihitung sebagai tabungan periode
 }
 // Urutan tampil = kolom `sort_order` di tabel accounts (lalu id); diatur lewat drag di Settings.
 ```
