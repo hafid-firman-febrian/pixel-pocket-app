@@ -96,6 +96,7 @@ class BackupRepository {
       final txs = await _db.select(_db.transactions).get();
       final accounts = await _db.select(_db.accounts).get();
       final budgets = await _db.select(_db.budgets).get();
+      final savings = await _db.select(_db.savingsTargets).get();
 
       await _sheets.writeTab(id, 'Categories', [
         categoriesHeader,
@@ -115,6 +116,11 @@ class BackupRepository {
         budgetsHeader,
         ...budgets.map(budgetToRow),
       ]);
+      await _sheets.ensureTab(id, 'Savings');
+      await _sheets.writeTab(id, 'Savings', [
+        savingsHeader,
+        ...savings.map(savingsTargetToRow),
+      ]);
       await _sheets.writeTab(id, 'Transactions', [
         transactionsHeader,
         ...txs.map(transactionToRow),
@@ -128,6 +134,7 @@ class BackupRepository {
         ['salary_periods', '${periods.length}'],
         ['accounts', '${accounts.length}'],
         ['budgets', '${budgets.length}'],
+        ['savings_targets', '${savings.length}'],
         ['transactions', '${txs.length}'],
       ]);
       await _meta.setLastBackupAt(now);
@@ -148,6 +155,7 @@ class BackupRepository {
           _dropHeader(await _sheets.readTabIfExists(id, 'Accounts'));
       final txs = _dropHeader(await _sheets.readTab(id, 'Transactions'));
       final budgets = _dropHeader(await _sheets.readTabIfExists(id, 'Budgets'));
+      final savings = _dropHeader(await _sheets.readTabIfExists(id, 'Savings'));
       if (cats.isEmpty && periods.isEmpty && accounts.isEmpty && txs.isEmpty) {
         throw const Failure(message: 'No backup found to restore.');
       }
@@ -166,6 +174,9 @@ class BackupRepository {
             .toList(),
         budgets: budgets
             .map((r) => budgetFromRow(padRow(r, budgetsHeader.length)))
+            .toList(),
+        savingsTargets: savings
+            .map((r) => savingsTargetFromRow(padRow(r, savingsHeader.length)))
             .toList(),
       );
       await _clearRestoreDecision();
